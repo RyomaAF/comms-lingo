@@ -7,5 +7,6 @@
     "start": "node tools/serve.mjs",
     "check": "node tools/check-data.mjs",
     "build:single": "node tools/build-single.mjs"
-  }
+  },
+  "license": "MIT"
 }
