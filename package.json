@@ -1,0 +1,11 @@
+{
+  "name": "clutch-lingo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "VALORANTで使う日本語・韓国語のフレーズ学習アプリ（非公式・PWA）",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "check": "node tools/check-data.mjs",
+    "build:single": "node tools/build-single.mjs"
+  }
+}
