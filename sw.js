@@ -1,6 +1,6 @@
-/* Clutch Lingo — service worker (offline cache)
+/* Comms Lingo: service worker (offline cache)
  * データやコードを更新したら VERSION を上げてください。 */
-const VERSION = 'commslingo-1.2.0';
+const VERSION = 'commslingo-1.2.1';
 const ASSETS = [
   './', 'index.html', 'css/style.css',
   'js/data.js', 'js/data-ins.js', 'js/reading.js', 'js/i18n.js', 'js/app.js',
@@ -8,7 +8,7 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -19,11 +19,12 @@ self.addEventListener('activate', (e) => {
   );
 });
 
-// Network first (so updates show up), falling back to cache when offline
+// Network first (so updates show up), falling back to cache when offline.
+// GitHub Pages は max-age=600 を返すので、no-cache で毎回サーバーに確認する（変更がなければ 304 で軽い）
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    fetch(e.request, { cache: 'no-cache' })
       .then((res) => {
         const copy = res.clone();
         caches.open(VERSION).then((c) => c.put(e.request, copy));
