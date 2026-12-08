@@ -55,7 +55,7 @@
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
   }
 
-  const ui = { tab: 'list', listCat: 'all', query: '', cardCats: new Set(), quizCats: new Set(), quizMode: 'meaning' };
+  const ui = { tab: 'flow', flowFold: false, listCat: 'all', query: '', cardCats: new Set(), quizCats: new Set(), quizMode: 'meaning' };
 
   /* ---------- helpers ---------- */
   const $ = (sel, root) => (root || document).querySelector(sel);
@@ -214,7 +214,8 @@
     const { target, native } = S.settings;
     const q = ui.query.trim().toLowerCase();
     let list = ui.listCat === 'all' ? items : ui.listCat === 'fav' ? items.filter((it) => S.favs.includes(it.id)) : items.filter((it) => inCat(it, ui.listCat));
-    if (ui.listCat === 'ins') list = list.slice().sort((a, b) => b.freq - a.freq);
+    // 単語を出現回数順に並べ、コール例はその後ろにまとめる（コール例の freq は元の語から借りた値なので）
+    if (ui.listCat === 'ins') list = list.slice().sort((a, b) => (a.cat === 'example') - (b.cat === 'example') || b.freq - a.freq);
     if (q) {
       list = list.filter((it) => [it.en, it.ja, it.jaRead, it.ko, it.koKana, it.koSay].some((f) => f && f.toLowerCase().includes(q)));
     }
@@ -223,7 +224,7 @@
       const note = it.note ? it.note[S.settings.ui] || it.note.en : '';
       return `<article class="phrase" data-id="${it.id}">
         <div class="ph-body">
-          <div class="ph-target" lang="${htmlLang(target)}">${levelDot(it)}${esc(textIn(it, target))}</div>
+          <div class="ph-target" lang="${htmlLang(target)}">${levelDot(it)}${esc(textIn(it, target))}${it.freq && it.cat !== 'example' ? `<span class="freq" title="${esc(t('insComms'))}">×${it.freq}</span>` : ''}</div>
           <div class="ph-read">${readings(it).map((r) => `<span>${esc(r)}</span>`).join('')}</div>
           <div class="ph-native" lang="${htmlLang(native)}">${esc(textIn(it, native))}</div>
           ${note ? `<p class="ph-note">💡 ${esc(note)}</p>` : ''}
@@ -557,11 +558,19 @@
   function clearFlowTimers() { flowTimers.forEach(clearTimeout); flowTimers = []; }
   function stopFlow() { clearFlowTimers(); if (hasTts) speechSynthesis.cancel(); }
 
+  const ICON = {
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect fill="currentColor" x="6" y="5" width="4" height="14" rx="1.2"/><rect fill="currentColor" x="14" y="5" width="4" height="14" rx="1.2"/></svg>',
+    next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 6.2v11.6a.9.9 0 0 0 1.38.76L15 13v4.5a1 1 0 0 0 2 0v-11a1 1 0 0 0-2 0V11L6.38 5.44A.9.9 0 0 0 5 6.2z"/></svg>',
+    check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+    wave: '<svg viewBox="0 0 48 32" width="48" height="32" aria-hidden="true"><g fill="currentColor"><rect x="2" y="12" width="5" height="8" rx="2.5"/><rect x="11" y="6" width="5" height="20" rx="2.5"/><rect x="20" y="0" width="5" height="32" rx="2.5" fill="var(--hot)"/><rect x="29" y="6" width="5" height="20" rx="2.5"/><rect x="38" y="12" width="5" height="8" rx="2.5"/></g></svg>',
+  };
+
   function weekDots(w) {
     const di = dayNum() - w.start;
-    return `<div class="week-dots">${[0, 1, 2, 3, 4, 5, 6].map((i) => {
+    return `<div class="week">${[0, 1, 2, 3, 4, 5, 6].map((i) => {
       const cls = w.done[i] ? 'done' : i === di ? 'today' : i < di ? 'miss' : '';
-      return `<span class="wd ${cls}" title="Day ${i + 1}">${i + 1}</span>`;
+      return `<div class="wd ${cls}" title="Day ${i + 1}"><i></i>${i + 1}</div>`;
     }).join('')}</div>`;
   }
 
@@ -573,22 +582,33 @@
     const minutes = Math.max(1, Math.round((w.ids.length * (f.sec + 1.8)) / 60));
     const exN = w.ids.filter((id) => byId[id].cat === 'example').length;
     $('#view').innerHTML = `
-      <section class="panel">
-        <h2>${esc(t('tabFlow'))}</h2>
-        <p class="muted">${esc(t('flowIntro'))}</p>
-        <div class="flow-head"><b>${esc(t('flowDay', { n: di + 1 }))}</b><span class="muted">${esc(t('flowSet', { w: w.ids.length - exN, e: exN }))}</span></div>
+      <section class="hero">
+        <div class="hero-top">
+          <div><span class="eyebrow">${esc(t('flowEyebrow'))}</span><h2>DAY ${di + 1} <small>/ 7</small></h2></div>
+          <span class="hero-wave">${ICON.wave}</span>
+        </div>
         ${weekDots(w)}
-        <button class="btn primary big" data-act="fstart">${esc(w.done[di] ? t('flowAgain') : t('flowStart', { m: minutes }))}</button>
+        <div class="hero-stats">
+          <div><b>${w.ids.length - exN}</b><span>${esc(t('statWords'))}</span></div>
+          <div><b>${exN}</b><span>${esc(t('examples'))}</span></div>
+          <div><b>${minutes}</b><span>${esc(t('statMin'))}</span></div>
+        </div>
+        <button class="btn primary big" data-act="fstart">${ICON.play}${esc(w.done[di] ? t('flowAgain') : t('flowStart', { m: minutes }))}</button>
+        <p class="hero-intro">${esc(t('flowIntro'))}</p>
       </section>
-      <section class="panel">
-        <h3>${esc(t('flowSettings'))}</h3>
-        <p class="muted small">${esc(t('flowSize'))}</p>
-        <div class="segs">${FLOW_SIZES.map((n) => seg('size', n, t('flowWords', { n }))).join('')}</div>
-        <p class="muted small">${esc(t('flowSec'))}</p>
-        <div class="segs">${FLOW_SECS.map((n) => seg('sec', n, t('flowSecN', { n }))).join('')}</div>
-        <label class="switch"><input type="checkbox" id="flow-ear" ${f.ear ? 'checked' : ''}><span>${esc(t('flowEar'))}</span></label>
-        <p class="muted small">${esc(t('flowSizeNote'))}</p>
-      </section>`;
+      <details class="fold">
+        <summary>${esc(t('flowSettings'))}</summary>
+        <div class="fold-body">
+          <span class="eyebrow">${esc(t('flowSize'))}</span>
+          <div class="segs">${FLOW_SIZES.map((n) => seg('size', n, t('flowWords', { n }))).join('')}</div>
+          <span class="eyebrow">${esc(t('flowSec'))}</span>
+          <div class="segs">${FLOW_SECS.map((n) => seg('sec', n, t('flowSecN', { n }))).join('')}</div>
+          <label class="switch"><input type="checkbox" id="flow-ear" ${f.ear ? 'checked' : ''}><span>${esc(t('flowEar'))}</span></label>
+          <p class="muted small">${esc(t('flowSizeNote'))}</p>
+        </div>
+      </details>`;
+    if (ui.flowFold) $('.fold').open = true;
+    $('.fold').addEventListener('toggle', (e) => { ui.flowFold = e.target.open; });
   }
 
   function startFlow() {
@@ -627,20 +647,25 @@
     const note = it.note ? it.note[S.settings.ui] || it.note.en : '';
     const pct = Math.round((flow.i / flow.queue.length) * 100);
     const isMarked = flow.marked.has(it.id + ':' + flow.i);
+    const read = `<div class="ph-read">${readings(it).map((r) => `<span>${esc(r)}</span>`).join('')}</div>`;
+    const cd = flow.paused ? '' : flow.phase === 0
+      ? `<div class="cd"><i style="animation-duration:${F().sec}s"></i></div>`
+      : '<div class="cd next"><i style="animation-duration:1.8s"></i></div>';
     $('#view').innerHTML = `
       <div class="progress"><div style="width:${pct}%"></div></div>
-      <div class="fc-top"><span class="tag">${catById[it.cat].icon} ${esc(catName(it.cat))}</span><span class="muted">${flow.i + 1} / ${flow.queue.length}</span></div>
-      <button class="flashcard flow-card" data-act="fsay" aria-live="polite">
+      <div class="player-top"><span class="tag">${catById[it.cat].icon} ${esc(catName(it.cat))}</span><span class="count-big"><b>${flow.i + 1}</b> / ${flow.queue.length}</span></div>
+      <button class="stage${it.cat === 'example' ? ' is-ex' : ''}" data-act="fsay" aria-live="polite">
         ${showWord
-          ? `<div class="fc-ans" lang="${htmlLang(target)}">${esc(textIn(it, target))}</div><div class="ph-read">${readings(it).map((r) => `<span>${esc(r)}</span>`).join('')}</div>`
-          : `<div class="ear">${speakerIcon}</div><span class="hint">${esc(t('flowListen'))}</span>`}
-        ${flow.phase === 1 ? `<hr><div class="fc-big" lang="${htmlLang(native)}">${esc(textIn(it, native))}</div>${note ? `<p class="ph-note">💡 ${esc(note)}</p>` : ''}` : ''}
+          ? `<div class="stage-word" lang="${htmlLang(target)}">${esc(textIn(it, target))}</div>${read}`
+          : `<div class="wave${flow.paused ? ' paused' : ''}"><i></i><i></i><i></i><i></i><i></i></div><span class="listen">${esc(t('flowListen'))}</span>`}
+        ${flow.phase === 1 ? `<hr><div class="stage-mean" lang="${htmlLang(native)}">${esc(textIn(it, native))}</div>${note ? `<p class="ph-note">💡 ${esc(note)}</p>` : ''}` : ''}
+        ${cd}
       </button>
       ${flow.phase === 1 ? exHtml(it, 1) : ''}
-      <div class="fc-actions flow-actions">
-        <button class="btn ghost" data-act="fpause">${flow.paused ? '▶ ' + esc(t('flowResume')) : '⏸ ' + esc(t('flowPause'))}</button>
+      <div class="controls">
+        <button class="btn ctl" data-act="fpause" aria-label="${esc(flow.paused ? t('flowResume') : t('flowPause'))}">${flow.paused ? ICON.play : ICON.pause}</button>
         <button class="btn again${isMarked ? ' on' : ''}" data-act="funsure" aria-pressed="${isMarked}">？ ${esc(t('flowUnsure'))}</button>
-        <button class="btn ghost" data-act="fnext">${esc(t('next'))} →</button>
+        <button class="btn ctl" data-act="fnext" aria-label="${esc(t('next'))}">${ICON.next}</button>
       </div>`;
   }
 
@@ -654,14 +679,14 @@
     const list = [...new Set([...flow.marked].map((k) => k.split(':')[0]))].map((id) => byId[id]);
     const rows = list.map((it) => `<li><span lang="${htmlLang(target)}">${esc(textIn(it, target))}</span><span class="muted" lang="${htmlLang(native)}">${esc(textIn(it, native))}</span></li>`).join('');
     $('#view').innerHTML = `
-      <section class="panel center">
-        <div class="big-emoji">🔥</div>
+      <section class="panel done-hero">
+        <div class="done-mark">${ICON.check}</div>
         <h2>${esc(t('flowDone'))}</h2>
         <p>${esc(t('flowDoneSub', { n: w.ids.length, u: list.length }))}</p>
         ${weekDots(w)}
       </section>
       ${rows ? `<section class="panel"><h3>${esc(t('flowUnsureList'))}</h3><ul class="miss">${rows}</ul></section>` : ''}
-      <button class="btn primary" data-act="fsetup">${esc(t('backToSetup'))}</button>`;
+      <button class="btn primary big" data-act="fsetup">${esc(t('backToSetup'))}</button>`;
     flow = null;
   }
 
@@ -783,7 +808,7 @@
       <p class="muted small">${esc(t('installHint'))}</p>
       ${deferredInstall ? `<button class="btn primary" data-act="install">${esc(t('install'))}</button>` : ''}
       <p class="muted small">${esc(t('disclaimer'))}</p>
-      <p class="muted small">Clutch Lingo v${window.CL_VERSION}</p>`;
+      <p class="muted small">Comms Lingo v${window.CL_VERSION}</p>`;
   }
 
   function onSettingsChange(e) {

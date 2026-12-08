@@ -1,7 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0e1116"/>
-  <circle cx="256" cy="256" r="150" fill="none" stroke="#ff5a5f" stroke-width="22"/>
-  <path d="M256 60v90M256 362v90M60 256h90M362 256h90" stroke="#ff5a5f" stroke-width="22" stroke-linecap="round"/>
-  <text x="200" y="300" font-family="Hiragino Sans, Yu Gothic UI, Meiryo, sans-serif" font-size="120" font-weight="700" fill="#ffffff" text-anchor="middle">あ</text>
-  <text x="316" y="300" font-family="Apple SD Gothic Neo, Malgun Gothic, sans-serif" font-size="120" font-weight="700" fill="#35d49a" text-anchor="middle">한</text>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#141B29"/>
+      <stop offset="1" stop-color="#0A0E15"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <!-- 吹き出し（ボイスコムス） -->
+  <path d="M152 112h208a56 56 0 0 1 56 56v136a56 56 0 0 1-56 56H226l-74 62v-62a56 56 0 0 1-56-56V168a56 56 0 0 1 56-56z"
+        fill="none" stroke="#3CE0C5" stroke-width="26" stroke-linejoin="round"/>
+  <!-- 音の波形。中央だけコーラル -->
+  <g fill="#3CE0C5">
+    <rect x="155" y="206" width="26" height="60" rx="13"/>
+    <rect x="199" y="178" width="26" height="116" rx="13"/>
+    <rect x="287" y="178" width="26" height="116" rx="13"/>
+    <rect x="331" y="206" width="26" height="60" rx="13"/>
+  </g>
+  <rect x="243" y="151" width="26" height="170" rx="13" fill="#FF5C7A"/>
 </svg>

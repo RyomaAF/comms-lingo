@@ -1,17 +1,17 @@
 {
-  "name": "Clutch Lingo — VALORANT 日本語・韓国語",
-  "short_name": "Clutch Lingo",
-  "description": "VALORANTで使える日本語・韓国語のフレーズを学ぶ非公式アプリ",
+  "name": "Comms Lingo（INS コムスの日本語・韓国語）",
+  "short_name": "Comms Lingo",
+  "description": "INSのコムスに出る日本語・韓国語を学ぶ非公式アプリ",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0e1116",
-  "theme_color": "#0e1116",
+  "background_color": "#0a0e15",
+  "theme_color": "#0a0e15",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
   ]
 }

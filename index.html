@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Clutch Lingo</title>
-  <meta name="description" content="VALORANTで使える日本語・韓国語のフレーズを、音声・暗記カード・クイズで学べる非公式学習アプリ。">
-  <meta name="theme-color" content="#0e1116">
+  <title>Comms Lingo</title>
+  <meta name="description" content="INSOMNIA VALORANT部門のコムスに出る日本語・韓国語を、一気見・暗記カード・クイズで学べる非公式学習アプリ。">
+  <meta name="theme-color" content="#0a0e15">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-512.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="stylesheet" href="css/style.css">
@@ -18,7 +18,7 @@
     <div class="brand">
       <img src="icons/icon.svg" alt="" width="32" height="32">
       <div>
-        <h1>Clutch Lingo</h1>
+        <h1>Comms <b>Lingo</b></h1>
         <p id="app-sub"></p>
       </div>
     </div>
@@ -33,11 +33,11 @@
   <main id="view" class="view"></main>
 
   <nav class="tabs" aria-label="Main">
-    <button data-tab="list"><span class="tab-ico" aria-hidden="true">📖</span><span class="tab-label"></span></button>
-    <button data-tab="flow"><span class="tab-ico" aria-hidden="true">⚡</span><span class="tab-label"></span></button>
-    <button data-tab="cards"><span class="tab-ico" aria-hidden="true">🃏</span><span class="tab-label"></span></button>
-    <button data-tab="quiz"><span class="tab-ico" aria-hidden="true">🎯</span><span class="tab-label"></span></button>
-    <button data-tab="stats"><span class="tab-ico" aria-hidden="true">📈</span><span class="tab-label"></span></button>
+    <button data-tab="flow"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M13.5 2 5 13.2h5.6L9.8 22l8.7-11.6h-5.7z"/></svg></span><span class="tab-label"></span></button>
+    <button data-tab="list"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.5" fill="currentColor"/><circle cx="4.5" cy="12" r="1.5" fill="currentColor"/><circle cx="4.5" cy="18" r="1.5" fill="currentColor"/></svg></span><span class="tab-label"></span></button>
+    <button data-tab="cards"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="14" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M7 3.5h11.5a2 2 0 0 1 2 2V17"/></svg></span><span class="tab-label"></span></button>
+    <button data-tab="quiz"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></svg></span><span class="tab-label"></span></button>
+    <button data-tab="stats"><span class="tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></span><span class="tab-label"></span></button>
   </nav>
 
   <dialog id="settings">
@@ -52,7 +52,7 @@
 
   <noscript>JavaScript を有効にしてください / JavaScript를 활성화해 주세요 / Please enable JavaScript.</noscript>
 
-  <script>window.CL_VERSION = '1.1.0-ins';</script>
+  <script>window.CL_VERSION = '1.2.0';</script>
   <script src="js/data.js"></script>
   <script src="js/data-ins.js"></script>
   <script src="js/reading.js"></script>

@@ -4,7 +4,7 @@
 
   window.CL_I18N = {
     ja: {
-      appSub: 'VALORANTで使える日本語・韓国語',
+      appSub: 'INSのコムスで覚える日本語・韓国語',
       tabList: 'フレーズ', tabCards: '暗記カード', tabQuiz: 'クイズ', tabStats: '進捗',
       settings: '設定', close: '閉じる',
       search: 'フレーズを検索', all: 'すべて', favs: 'お気に入り',
@@ -31,10 +31,10 @@
       streak: '連続学習', days: '{n}日', resetProgress: '学習データをリセット',
       resetConfirm: '{lang}の学習データをすべて消去します。よろしいですか？',
       about: 'このアプリについて',
-      disclaimer: 'Clutch Lingo は非公式のファンメイド学習アプリです。Riot Games による承認・後援は受けていません。VALORANT および関連する名称は Riot Games, Inc. の商標です。',
+      disclaimer: 'Comms Lingo は xhowie-vlrt さんの Clutch Lingo（MIT ライセンス）をもとに INSOMNIA が作った非公式の学習アプリです。Riot Games による承認・後援は受けていません。VALORANT および関連する名称は Riot Games, Inc. の商標です。',
       readingNote: 'カタカナ読みは発音の目安です。音声で確認しましょう。',
       installHint: 'ホーム画面に追加するとアプリとして使えます（オフライン対応）。',
-      tabFlow: '一気見', insComms: 'INSのコムス', examples: 'コール例',
+      tabFlow: '一気見', flowEyebrow: '今週のセット', statWords: '単語', statMin: '分（目安）', insComms: 'INSのコムス', examples: 'コール例',
       flowIntro: '1週間、同じ語のセットを毎日1周流し見します。音声を聞いて、意味が出たら次へ。覚えようとしなくて大丈夫です。わからなかった語だけ「？」を押してください。',
       flowDay: '今週の {n} 日目 / 7', flowSet: '単語 {w}、コール例 {e}',
       flowStart: 'スタート（約{m}分）', flowAgain: '今日はクリア済み。もう1周する',
@@ -48,7 +48,7 @@
       install: 'インストール'
     },
     ko: {
-      appSub: '발로란트에서 쓰는 일본어·한국어',
+      appSub: 'INS 콤스로 배우는 일본어·한국어',
       tabList: '표현', tabCards: '암기 카드', tabQuiz: '퀴즈', tabStats: '진행도',
       settings: '설정', close: '닫기',
       search: '표현 검색', all: '전체', favs: '즐겨찾기',
@@ -75,10 +75,10 @@
       streak: '연속 학습', days: '{n}일', resetProgress: '학습 데이터 초기화',
       resetConfirm: '{lang} 학습 데이터를 모두 삭제할까요?',
       about: '앱 정보',
-      disclaimer: 'Clutch Lingo는 비공식 팬메이드 학습 앱이며 Riot Games의 승인이나 후원을 받지 않았습니다. VALORANT 및 관련 명칭은 Riot Games, Inc.의 상표입니다.',
+      disclaimer: 'Comms Lingo는 xhowie-vlrt 님의 Clutch Lingo(MIT 라이선스)를 바탕으로 INSOMNIA가 만든 비공식 학습 앱이며 Riot Games의 승인이나 후원을 받지 않았습니다. VALORANT 및 관련 명칭은 Riot Games, Inc.의 상표입니다.',
       readingNote: '한글 표기는 발음의 참고용이에요. 음성으로 확인해 보세요.',
       installHint: '홈 화면에 추가하면 앱처럼 쓸 수 있어요 (오프라인 지원).',
-      tabFlow: '몰아보기', insComms: 'INS 콤스', examples: '콜 예문',
+      tabFlow: '몰아보기', flowEyebrow: '이번 주 세트', statWords: '단어', statMin: '분 (예상)', insComms: 'INS 콤스', examples: '콜 예문',
       flowIntro: '일주일 동안 같은 단어 세트를 매일 한 바퀴씩 훑어봐요. 소리를 듣고, 뜻이 나오면 다음으로. 외우려고 하지 않아도 괜찮아요. 모르는 단어만 「？」를 눌러 주세요.',
       flowDay: '이번 주 {n}일째 / 7', flowSet: '단어 {w}개, 콜 예문 {e}개',
       flowStart: '시작 (약 {m}분)', flowAgain: '오늘은 완료. 한 바퀴 더 보기',
@@ -92,7 +92,7 @@
       install: '설치'
     },
     en: {
-      appSub: 'Japanese & Korean for VALORANT',
+      appSub: 'Japanese & Korean from INS comms',
       tabList: 'Phrases', tabCards: 'Flashcards', tabQuiz: 'Quiz', tabStats: 'Progress',
       settings: 'Settings', close: 'Close',
       search: 'Search phrases', all: 'All', favs: 'Favorites',
@@ -119,10 +119,10 @@
       streak: 'Streak', days: '{n} days', resetProgress: 'Reset progress',
       resetConfirm: 'Delete all {lang} progress?',
       about: 'About',
-      disclaimer: 'Clutch Lingo is an unofficial fan-made study app and is not endorsed or sponsored by Riot Games. VALORANT and related names are trademarks of Riot Games, Inc.',
+      disclaimer: 'Comms Lingo is an unofficial study app by INSOMNIA, based on Clutch Lingo by xhowie-vlrt (MIT License). It is not endorsed or sponsored by Riot Games. VALORANT and related names are trademarks of Riot Games, Inc.',
       readingNote: 'Readings are approximate. Use the audio to check pronunciation.',
       installHint: 'Add to your home screen to use it like an app (works offline).',
-      tabFlow: 'Binge', insComms: 'INS comms', examples: 'Call examples',
+      tabFlow: 'Binge', flowEyebrow: 'This week', statWords: 'Words', statMin: 'min (est.)', insComms: 'INS comms', examples: 'Call examples',
       flowIntro: 'Skim the same set of words once a day for a week. Listen, see the meaning, move on. No need to memorize. Tap "?" only for words you did not get.',
       flowDay: 'Day {n} / 7 this week', flowSet: '{w} words, {e} call examples',
       flowStart: 'Start (~{m} min)', flowAgain: 'Done for today. Run it again',
