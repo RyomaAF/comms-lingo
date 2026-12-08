@@ -26,7 +26,9 @@
       settings: { ui, native: ui, target: ui === 'ko' ? 'ja' : 'ko', rate: 0.9, roma: false, reverse: false },
       progress: { ja: {}, ko: {} },
       favs: [],
-      days: []
+      days: [],
+      // 一気見（大量流し見）: 1週間同じセットを毎日流す
+      flow: { size: 100, sec: 3, ear: true, week: { ja: null, ko: null }, stat: { ja: {}, ko: {} } }
     };
   }
   function load() {
@@ -38,7 +40,11 @@
           settings: Object.assign(d.settings, o.settings),
           progress: Object.assign(d.progress, o.progress),
           favs: Array.isArray(o.favs) ? o.favs : [],
-          days: Array.isArray(o.days) ? o.days : []
+          days: Array.isArray(o.days) ? o.days : [],
+          flow: o.flow ? Object.assign(d.flow, o.flow, {
+            week: Object.assign(d.flow.week, o.flow.week),
+            stat: Object.assign(d.flow.stat, o.flow.stat)
+          }) : d.flow
         };
       }
     } catch (e) { /* storage unavailable */ }
@@ -133,10 +139,11 @@
     return list.find((v) => /natural|online|google/i.test(v.name)) || list[0] || null;
   }
   let warnedVoice = false;
-  function speak(text, lang) {
-    if (!hasTts) { toast(t('noTts')); return; }
+  function speak(text, lang, onend) {
+    if (!hasTts) { toast(t('noTts')); if (onend) onend(); return; }
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
+    if (onend) { u.onend = onend; u.onerror = onend; }
     u.lang = lang === 'ko' ? 'ko-KR' : 'ja-JP';
     const v = pickVoice(lang);
     if (v) u.voice = v;
@@ -144,9 +151,9 @@
     u.rate = S.settings.rate;
     speechSynthesis.speak(u);
   }
-  function speakItem(it) {
+  function speakItem(it, onend) {
     const lang = S.settings.target;
-    speak(lang === 'ko' ? (it.koSay || it.ko) : (it.jaSay || it.ja), lang);
+    speak(lang === 'ko' ? (it.koSay || it.ko) : (it.jaSay || it.ja), lang, onend);
   }
 
   /* ---------- shared bits ---------- */
@@ -157,11 +164,15 @@
     };
     let html = chip('all', t('all'));
     if (withFav) html += chip('fav', '★ ' + esc(t('favs')), S.favs.length);
+    if (insCount) html += chip('ins', '🎙 ' + esc(t('insComms')), withFav ? insCount : null);
     cats.forEach((c) => { html += chip(c.id, c.icon + ' ' + esc(c[S.settings.ui])); });
     return `<div class="chips" role="group">${html}</div>`;
   }
+  // freq: INSのスクリムの文字起こしで、その語が出た発話の数（data.js で付ける）
+  const insCount = items.filter((it) => it.freq).length;
+  const inCat = (it, c) => (c === 'ins' ? !!it.freq : it.cat === c);
   function poolFor(set) {
-    return set.size === 0 ? items : items.filter((it) => set.has(it.cat));
+    return set.size === 0 ? items : items.filter((it) => [...set].some((c) => inCat(it, c)));
   }
   function toggleMulti(set, id) {
     if (id === 'all') set.clear();
@@ -169,6 +180,16 @@
     else set.add(id);
   }
   const speakerIcon = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>';
+
+  // 語に付いたコール例（data-ins.js で ex に例文の id が入る）
+  function exHtml(it, max) {
+    if (!it.ex || !it.ex.length) return '';
+    const { target, native } = S.settings;
+    const rows = it.ex.slice(0, max || 3).map((id) => byId[id]).filter(Boolean).map((x) => `
+      <li><button class="icon-btn speak sm" data-act="speakex" data-ex="${x.id}" aria-label="${esc(t('speak'))}">${speakerIcon}</button>
+        <span><span class="ex-t" lang="${htmlLang(target)}">${esc(textIn(x, target))}</span><span class="ex-n" lang="${htmlLang(native)}">${esc(textIn(x, native))}</span></span></li>`).join('');
+    return `<ul class="ex-list" aria-label="${esc(t('examples'))}">${rows}</ul>`;
+  }
 
   function levelDot(it) {
     const p = prog(it.id);
@@ -192,7 +213,8 @@
   function renderListBody() {
     const { target, native } = S.settings;
     const q = ui.query.trim().toLowerCase();
-    let list = ui.listCat === 'all' ? items : ui.listCat === 'fav' ? items.filter((it) => S.favs.includes(it.id)) : items.filter((it) => it.cat === ui.listCat);
+    let list = ui.listCat === 'all' ? items : ui.listCat === 'fav' ? items.filter((it) => S.favs.includes(it.id)) : items.filter((it) => inCat(it, ui.listCat));
+    if (ui.listCat === 'ins') list = list.slice().sort((a, b) => b.freq - a.freq);
     if (q) {
       list = list.filter((it) => [it.en, it.ja, it.jaRead, it.ko, it.koKana, it.koSay].some((f) => f && f.toLowerCase().includes(q)));
     }
@@ -205,6 +227,7 @@
           <div class="ph-read">${readings(it).map((r) => `<span>${esc(r)}</span>`).join('')}</div>
           <div class="ph-native" lang="${htmlLang(native)}">${esc(textIn(it, native))}</div>
           ${note ? `<p class="ph-note">💡 ${esc(note)}</p>` : ''}
+          ${exHtml(it)}
         </div>
         <div class="ph-actions">
           <button class="icon-btn speak" data-act="speak" aria-label="${esc(t('speak'))}">${speakerIcon}</button>
@@ -222,6 +245,7 @@
     const chip = e.target.closest('.chip');
     if (chip) { ui.listCat = chip.dataset.cat; renderListBody(); return; }
     const btn = e.target.closest('[data-act]');
+    if (btn && btn.dataset.act === 'speakex') return speakItem(byId[btn.dataset.ex]);
     const card = e.target.closest('.phrase');
     if (!card) return;
     const it = byId[card.dataset.id];
@@ -489,6 +513,208 @@
     }
   }
 
+  /* ---------- view: flow（一気見：大量の語を1週間毎日流す） ----------
+   * 1週間は同じセット（既定100語）を毎日1周する。1語あたり「音声 → sec秒 → 意味 → 次へ」で自動送り。
+   * 「？」を押した語だけ、その日の最後にもう1回流し、翌週のセットにも優先して残す。
+   * セットの選び方: 先週「？」が付いた語 → まだ流していない語（freq＝スクリムでの出現回数の多い順）→ 流した回数の少ない語 */
+  const FLOW_SIZES = [50, 100, 150];
+  const FLOW_SECS = [2, 3, 5];
+  const FLOW_EX_RATIO = 0.3; // 1週間のセットのうちコール例の割合
+  const dayNum = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / DAY);
+  let flow = null;
+  let flowTimers = [];
+
+  const F = () => S.flow;
+  const flowStat = () => F().stat[S.settings.target];
+  function flowWeek() {
+    const tgt = S.settings.target;
+    let w = F().week[tgt];
+    if (!w || dayNum() - w.start >= 7) { w = buildWeek(w); F().week[tgt] = w; save(); }
+    w.ids = w.ids.filter((id) => byId[id]);
+    return w;
+  }
+  function buildWeek(prev) {
+    const st = flowStat();
+    if (prev) prev.ids.forEach((id) => { const s = st[id] || (st[id] = { w: 0, u: 0, lu: 0 }); s.w++; s.lu = (prev.u || {})[id] || 0; });
+    const order = new Map(items.map((it, i) => [it.id, i]));
+    const freqSort = (a, b) => (b.freq || 0) - (a.freq || 0) || order.get(a.id) - order.get(b.id);
+    const s = (it) => st[it.id] || { w: 0, u: 0, lu: 0 };
+    const rank = (pool) => {
+      const unsure = pool.filter((it) => s(it).lu > 0).sort((a, b) => s(b).lu - s(a).lu || freqSort(a, b));
+      const fresh = pool.filter((it) => !s(it).w && !s(it).lu).sort(freqSort);
+      const rest = pool.filter((it) => s(it).w && !s(it).lu).sort((a, b) => s(a).w - s(b).w || freqSort(a, b));
+      return unsure.concat(fresh, rest);
+    };
+    // 単語とコール例を FLOW_EX_RATIO の割合で混ぜる。片方が足りなければもう片方で埋める
+    const size = F().size;
+    const words = rank(items.filter((it) => it.cat !== 'example'));
+    const exs = rank(items.filter((it) => it.cat === 'example'));
+    const nEx = Math.min(exs.length, Math.round(size * FLOW_EX_RATIO));
+    const nWord = Math.min(words.length, size - nEx);
+    const picked = words.slice(0, nWord).concat(exs.slice(0, size - nWord));
+    return { start: dayNum(), ids: picked.map((it) => it.id), done: {}, u: {} };
+  }
+  function clearFlowTimers() { flowTimers.forEach(clearTimeout); flowTimers = []; }
+  function stopFlow() { clearFlowTimers(); if (hasTts) speechSynthesis.cancel(); }
+
+  function weekDots(w) {
+    const di = dayNum() - w.start;
+    return `<div class="week-dots">${[0, 1, 2, 3, 4, 5, 6].map((i) => {
+      const cls = w.done[i] ? 'done' : i === di ? 'today' : i < di ? 'miss' : '';
+      return `<span class="wd ${cls}" title="Day ${i + 1}">${i + 1}</span>`;
+    }).join('')}</div>`;
+  }
+
+  function renderFlowSetup() {
+    const w = flowWeek();
+    const f = F();
+    const di = dayNum() - w.start;
+    const seg = (key, v, label) => `<button class="seg${f[key] === v ? ' on' : ''}" data-fset="${key}" data-v="${v}" aria-pressed="${f[key] === v}">${esc(label)}</button>`;
+    const minutes = Math.max(1, Math.round((w.ids.length * (f.sec + 1.8)) / 60));
+    const exN = w.ids.filter((id) => byId[id].cat === 'example').length;
+    $('#view').innerHTML = `
+      <section class="panel">
+        <h2>${esc(t('tabFlow'))}</h2>
+        <p class="muted">${esc(t('flowIntro'))}</p>
+        <div class="flow-head"><b>${esc(t('flowDay', { n: di + 1 }))}</b><span class="muted">${esc(t('flowSet', { w: w.ids.length - exN, e: exN }))}</span></div>
+        ${weekDots(w)}
+        <button class="btn primary big" data-act="fstart">${esc(w.done[di] ? t('flowAgain') : t('flowStart', { m: minutes }))}</button>
+      </section>
+      <section class="panel">
+        <h3>${esc(t('flowSettings'))}</h3>
+        <p class="muted small">${esc(t('flowSize'))}</p>
+        <div class="segs">${FLOW_SIZES.map((n) => seg('size', n, t('flowWords', { n }))).join('')}</div>
+        <p class="muted small">${esc(t('flowSec'))}</p>
+        <div class="segs">${FLOW_SECS.map((n) => seg('sec', n, t('flowSecN', { n }))).join('')}</div>
+        <label class="switch"><input type="checkbox" id="flow-ear" ${f.ear ? 'checked' : ''}><span>${esc(t('flowEar'))}</span></label>
+        <p class="muted small">${esc(t('flowSizeNote'))}</p>
+      </section>`;
+  }
+
+  function startFlow() {
+    const w = flowWeek();
+    flow = { w, queue: shuffle(w.ids.map((id) => byId[id])), i: 0, phase: 0, paused: false, repeated: new Set(), marked: new Set() };
+    stepFlow();
+  }
+
+  function stepFlow() {
+    clearFlowTimers();
+    if (flow.i >= flow.queue.length) return finishFlow();
+    flow.phase = 0;
+    renderFlowCard();
+    const it = flow.queue[flow.i];
+    // 前の語の音声を cancel すると、その語の onend が遅れて届く。語ごとの番号で古い通知を無視する
+    const token = flow.step = (flow.step || 0) + 1;
+    let spoken = false, waited = false;
+    const tryReveal = () => { if (spoken && waited && flow && flow.step === token && !flow.paused && flow.phase === 0) revealFlow(); };
+    flowTimers.push(setTimeout(() => { waited = true; tryReveal(); }, F().sec * 1000));
+    flowTimers.push(setTimeout(() => { spoken = true; tryReveal(); }, 6000)); // 音声の終了通知が来ない端末向け
+    speakItem(it, () => { spoken = true; tryReveal(); });
+  }
+
+  function revealFlow() {
+    clearFlowTimers();
+    flow.step = (flow.step || 0) + 1;
+    flow.phase = 1;
+    renderFlowCard();
+    flowTimers.push(setTimeout(() => { if (flow && !flow.paused) { flow.i++; stepFlow(); } }, 1800));
+  }
+
+  function renderFlowCard() {
+    const it = flow.queue[flow.i];
+    const { target, native } = S.settings;
+    const showWord = flow.phase === 1 || !F().ear;
+    const note = it.note ? it.note[S.settings.ui] || it.note.en : '';
+    const pct = Math.round((flow.i / flow.queue.length) * 100);
+    const isMarked = flow.marked.has(it.id + ':' + flow.i);
+    $('#view').innerHTML = `
+      <div class="progress"><div style="width:${pct}%"></div></div>
+      <div class="fc-top"><span class="tag">${catById[it.cat].icon} ${esc(catName(it.cat))}</span><span class="muted">${flow.i + 1} / ${flow.queue.length}</span></div>
+      <button class="flashcard flow-card" data-act="fsay" aria-live="polite">
+        ${showWord
+          ? `<div class="fc-ans" lang="${htmlLang(target)}">${esc(textIn(it, target))}</div><div class="ph-read">${readings(it).map((r) => `<span>${esc(r)}</span>`).join('')}</div>`
+          : `<div class="ear">${speakerIcon}</div><span class="hint">${esc(t('flowListen'))}</span>`}
+        ${flow.phase === 1 ? `<hr><div class="fc-big" lang="${htmlLang(native)}">${esc(textIn(it, native))}</div>${note ? `<p class="ph-note">💡 ${esc(note)}</p>` : ''}` : ''}
+      </button>
+      ${flow.phase === 1 ? exHtml(it, 1) : ''}
+      <div class="fc-actions flow-actions">
+        <button class="btn ghost" data-act="fpause">${flow.paused ? '▶ ' + esc(t('flowResume')) : '⏸ ' + esc(t('flowPause'))}</button>
+        <button class="btn again${isMarked ? ' on' : ''}" data-act="funsure" aria-pressed="${isMarked}">？ ${esc(t('flowUnsure'))}</button>
+        <button class="btn ghost" data-act="fnext">${esc(t('next'))} →</button>
+      </div>`;
+  }
+
+  function finishFlow() {
+    clearFlowTimers();
+    const w = flow.w;
+    w.done[dayNum() - w.start] = true;
+    markStudied();
+    save();
+    const { target, native } = S.settings;
+    const list = [...new Set([...flow.marked].map((k) => k.split(':')[0]))].map((id) => byId[id]);
+    const rows = list.map((it) => `<li><span lang="${htmlLang(target)}">${esc(textIn(it, target))}</span><span class="muted" lang="${htmlLang(native)}">${esc(textIn(it, native))}</span></li>`).join('');
+    $('#view').innerHTML = `
+      <section class="panel center">
+        <div class="big-emoji">🔥</div>
+        <h2>${esc(t('flowDone'))}</h2>
+        <p>${esc(t('flowDoneSub', { n: w.ids.length, u: list.length }))}</p>
+        ${weekDots(w)}
+      </section>
+      ${rows ? `<section class="panel"><h3>${esc(t('flowUnsureList'))}</h3><ul class="miss">${rows}</ul></section>` : ''}
+      <button class="btn primary" data-act="fsetup">${esc(t('backToSetup'))}</button>`;
+    flow = null;
+  }
+
+  function onFlowClick(e) {
+    const btn = e.target.closest('[data-act], [data-fset]');
+    if (!btn) return;
+    if (btn.dataset.fset) {
+      const f = F();
+      f[btn.dataset.fset] = Number(btn.dataset.v);
+      // 週の途中でセットを作り直すと「1週間同じ語」が崩れるので、まだ1日も流していない週だけ作り直す
+      const w = f.week[S.settings.target];
+      if (btn.dataset.fset === 'size' && w && !Object.keys(w.done).length) f.week[S.settings.target] = buildWeek(null);
+      save();
+      return renderFlowSetup();
+    }
+    const act = btn.dataset.act;
+    if (act === 'fstart') return startFlow();
+    if (act === 'fsetup') { stopFlow(); flow = null; return renderFlowSetup(); }
+    if (!flow) return;
+    const it = flow.queue[flow.i];
+    if (act === 'fsay') return speakItem(it);
+    if (act === 'speakex') {
+      // 例文を聞くあいだは自動送りを止める
+      flow.paused = true; clearFlowTimers(); renderFlowCard();
+      return speakItem(byId[btn.dataset.ex]);
+    }
+    if (act === 'fpause') {
+      flow.paused = !flow.paused;
+      if (flow.paused) { stopFlow(); renderFlowCard(); } else if (flow.phase === 0) stepFlow(); else revealFlow();
+      return;
+    }
+    if (act === 'funsure') {
+      const key = it.id + ':' + flow.i;
+      if (flow.marked.has(key)) return;
+      flow.marked.add(key);
+      flow.w.u[it.id] = (flow.w.u[it.id] || 0) + 1;
+      const st = flowStat();
+      (st[it.id] || (st[it.id] = { w: 0, u: 0, lu: 0 })).u++;
+      if (!flow.repeated.has(it.id)) { flow.repeated.add(it.id); flow.queue.push(it); }
+      save();
+      if (flow.phase === 0) revealFlow(); else renderFlowCard();
+      return;
+    }
+    if (act === 'fnext') {
+      if (flow.phase === 0) { flow.paused = false; return revealFlow(); }
+      flow.paused = false; flow.i++; stepFlow();
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && flow && !flow.paused) { flow.paused = true; stopFlow(); renderFlowCard(); }
+  });
+
   /* ---------- view: stats ---------- */
   function renderStats() {
     const target = S.settings.target;
@@ -575,6 +801,8 @@
     if (id === 'set-rate') { $('#rate-val').textContent = s.rate.toFixed(2) + '×'; return; }
     session = null;
     quiz = null;
+    stopFlow();
+    flow = null;
     applyChrome();
     renderSettings();
     render();
@@ -592,12 +820,13 @@
       const on = b.dataset.tab === ui.tab;
       b.classList.toggle('on', on);
       b.setAttribute('aria-current', on ? 'page' : 'false');
-      $('.tab-label', b).textContent = t({ list: 'tabList', cards: 'tabCards', quiz: 'tabQuiz', stats: 'tabStats' }[b.dataset.tab]);
+      $('.tab-label', b).textContent = t({ list: 'tabList', flow: 'tabFlow', cards: 'tabCards', quiz: 'tabQuiz', stats: 'tabStats' }[b.dataset.tab]);
     });
   }
 
   function render() {
     if (ui.tab === 'list') renderList();
+    else if (ui.tab === 'flow') (flow ? renderFlowCard() : renderFlowSetup());
     else if (ui.tab === 'cards') (session ? renderCard() : renderCardsSetup());
     else if (ui.tab === 'quiz') (quiz ? (quiz.finished ? renderQuizResult() : renderQuestion()) : renderQuizSetup());
     else renderStats();
@@ -605,17 +834,22 @@
 
   $('#view').addEventListener('click', (e) => {
     if (ui.tab === 'list') onListClick(e);
+    else if (ui.tab === 'flow') onFlowClick(e);
     else if (ui.tab === 'cards') onCardsClick(e);
     else if (ui.tab === 'quiz') onQuizClick(e);
     else onStatsClick(e);
   });
   $('#view').addEventListener('change', (e) => {
     if (e.target.id === 'rev') { S.settings.reverse = e.target.checked; save(); }
+    if (e.target.id === 'flow-ear') { S.flow.ear = e.target.checked; save(); }
   });
   document.querySelector('.tabs').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-tab]');
     if (!b) return;
     if (ui.tab === b.dataset.tab) { session = null; quiz = null; }
+    // 一気見は自動送りなので、タブを離れたら必ず止めて最初からやり直す
+    stopFlow();
+    flow = null;
     ui.tab = b.dataset.tab;
     if (hasTts) speechSynthesis.cancel();
     applyChrome();

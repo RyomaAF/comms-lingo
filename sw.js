@@ -1,9 +1,9 @@
 /* Clutch Lingo — service worker (offline cache)
  * データやコードを更新したら VERSION を上げてください。 */
-const VERSION = 'clutchlingo-1.0.0';
+const VERSION = 'commslingo-1.1.0';
 const ASSETS = [
   './', 'index.html', 'css/style.css',
-  'js/data.js', 'js/reading.js', 'js/i18n.js', 'js/app.js',
+  'js/data.js', 'js/data-ins.js', 'js/reading.js', 'js/i18n.js', 'js/app.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'
 ];
 

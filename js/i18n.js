@@ -34,6 +34,17 @@
       disclaimer: 'Clutch Lingo は非公式のファンメイド学習アプリです。Riot Games による承認・後援は受けていません。VALORANT および関連する名称は Riot Games, Inc. の商標です。',
       readingNote: 'カタカナ読みは発音の目安です。音声で確認しましょう。',
       installHint: 'ホーム画面に追加するとアプリとして使えます（オフライン対応）。',
+      tabFlow: '一気見', insComms: 'INSのコムス', examples: 'コール例',
+      flowIntro: '1週間、同じ語のセットを毎日1周流し見します。音声を聞いて、意味が出たら次へ。覚えようとしなくて大丈夫です。わからなかった語だけ「？」を押してください。',
+      flowDay: '今週の {n} 日目 / 7', flowSet: '単語 {w}、コール例 {e}',
+      flowStart: 'スタート（約{m}分）', flowAgain: '今日はクリア済み。もう1周する',
+      flowSettings: '流し方', flowSize: '1週間のセットの語数', flowWords: '{n}語',
+      flowSec: '意味を出すまでの秒数', flowSecN: '{n}秒',
+      flowEar: '先に音声だけ聞く（文字は意味と一緒に出す）',
+      flowSizeNote: '語数の変更は、今週まだ1日も流していなければすぐ、流していれば来週のセットから反映されます。',
+      flowListen: '聞き取ってみよう', flowPause: '止める', flowResume: '再開', flowUnsure: 'わからない',
+      flowDone: '今日の一気見が終わりました', flowDoneSub: '{n}語を流しました。「？」は{u}語。この語は来週も優先して出ます。',
+      flowUnsureList: '「？」を押した語',
       install: 'インストール'
     },
     ko: {
@@ -67,6 +78,17 @@
       disclaimer: 'Clutch Lingo는 비공식 팬메이드 학습 앱이며 Riot Games의 승인이나 후원을 받지 않았습니다. VALORANT 및 관련 명칭은 Riot Games, Inc.의 상표입니다.',
       readingNote: '한글 표기는 발음의 참고용이에요. 음성으로 확인해 보세요.',
       installHint: '홈 화면에 추가하면 앱처럼 쓸 수 있어요 (오프라인 지원).',
+      tabFlow: '몰아보기', insComms: 'INS 콤스', examples: '콜 예문',
+      flowIntro: '일주일 동안 같은 단어 세트를 매일 한 바퀴씩 훑어봐요. 소리를 듣고, 뜻이 나오면 다음으로. 외우려고 하지 않아도 괜찮아요. 모르는 단어만 「？」를 눌러 주세요.',
+      flowDay: '이번 주 {n}일째 / 7', flowSet: '단어 {w}개, 콜 예문 {e}개',
+      flowStart: '시작 (약 {m}분)', flowAgain: '오늘은 완료. 한 바퀴 더 보기',
+      flowSettings: '보는 방법', flowSize: '일주일 세트 단어 수', flowWords: '{n}개',
+      flowSec: '뜻이 나오기까지 초', flowSecN: '{n}초',
+      flowEar: '소리 먼저 듣기 (글자는 뜻과 함께 표시)',
+      flowSizeNote: '단어 수 변경은 이번 주에 아직 한 번도 안 봤으면 바로, 이미 봤으면 다음 주 세트부터 적용돼요.',
+      flowListen: '들어 보세요', flowPause: '멈춤', flowResume: '계속', flowUnsure: '모르겠어요',
+      flowDone: '오늘 몰아보기 완료', flowDoneSub: '{n}개를 봤어요. 「？」는 {u}개. 이 단어들은 다음 주에도 우선으로 나와요.',
+      flowUnsureList: '「？」를 누른 단어',
       install: '설치'
     },
     en: {
@@ -100,6 +122,17 @@
       disclaimer: 'Clutch Lingo is an unofficial fan-made study app and is not endorsed or sponsored by Riot Games. VALORANT and related names are trademarks of Riot Games, Inc.',
       readingNote: 'Readings are approximate. Use the audio to check pronunciation.',
       installHint: 'Add to your home screen to use it like an app (works offline).',
+      tabFlow: 'Binge', insComms: 'INS comms', examples: 'Call examples',
+      flowIntro: 'Skim the same set of words once a day for a week. Listen, see the meaning, move on. No need to memorize. Tap "?" only for words you did not get.',
+      flowDay: 'Day {n} / 7 this week', flowSet: '{w} words, {e} call examples',
+      flowStart: 'Start (~{m} min)', flowAgain: 'Done for today. Run it again',
+      flowSettings: 'How to play', flowSize: 'Words in the weekly set', flowWords: '{n}',
+      flowSec: 'Seconds before the meaning', flowSecN: '{n}s',
+      flowEar: 'Listen first (text appears with the meaning)',
+      flowSizeNote: 'A new size applies now if you have not played this week yet, otherwise from next week.',
+      flowListen: 'Listen', flowPause: 'Pause', flowResume: 'Resume', flowUnsure: "Didn't get it",
+      flowDone: "Today's binge is done", flowDoneSub: '{n} words played. {u} marked "?". They come first next week.',
+      flowUnsureList: 'Words you marked "?"',
       install: 'Install'
     }
   };

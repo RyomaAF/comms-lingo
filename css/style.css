@@ -235,7 +235,7 @@ h3 { font-size: 1rem; margin: 20px 0 8px; }
 /* ---------- tabs ---------- */
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   height: calc(var(--tabs-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   background: color-mix(in srgb, var(--surface) 92%, transparent);
@@ -250,6 +250,29 @@ h3 { font-size: 1rem; margin: 20px 0 8px; }
 .tabs button .tab-ico { font-size: 1.25rem; filter: grayscale(1); opacity: .7; }
 .tabs button.on { color: var(--text); }
 .tabs button.on .tab-ico { filter: none; opacity: 1; }
+
+/* ---------- flow（一気見） ---------- */
+.flow-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.week-dots { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 12px 0 4px; }
+.wd { display: grid; place-items: center; height: 34px; border-radius: 10px; background: var(--surface-2); color: var(--muted); font-size: .8rem; font-weight: 700; }
+.wd.done { background: color-mix(in srgb, var(--good) 22%, var(--surface)); color: var(--good); }
+.wd.today { outline: 2px solid var(--accent); color: var(--text); }
+.wd.miss { opacity: .5; }
+.flow-card { min-height: 300px; }
+.flow-card .ear { color: var(--accent); }
+.flow-card .ear svg { width: 64px; height: 64px; }
+.flow-actions .btn { flex: 1; padding: 14px 8px; font-size: .92rem; }
+.flow-actions .btn.again.on { background: var(--bad); color: var(--accent-ink); }
+.panel h3 + .muted.small { margin-top: 4px; }
+.segs + .muted.small, .segs + .switch { margin-top: 12px; }
+
+.ex-list { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
+.ex-list li { display: flex; align-items: flex-start; gap: 8px; background: var(--surface-2); border-radius: 10px; padding: 6px 10px 6px 6px; text-align: left; }
+.ex-list .ex-t { display: block; font-weight: 600; }
+.ex-list .ex-n { display: block; color: var(--muted); font-size: .85rem; }
+.icon-btn.sm { width: 30px; height: 30px; flex: none; }
+.icon-btn.sm svg { width: 16px; height: 16px; }
+.flow-card + .ex-list { margin-top: 10px; }
 
 /* ---------- dialog ---------- */
 dialog {

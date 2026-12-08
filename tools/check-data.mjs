@@ -4,7 +4,7 @@ import vm from 'node:vm';
 
 const ctx = { window: {} };
 vm.createContext(ctx);
-for (const f of ['js/data.js', 'js/reading.js']) {
+for (const f of ['js/data.js', 'js/data-ins.js', 'js/reading.js']) {
   vm.runInContext(await readFile(new URL('../' + f, import.meta.url), 'utf8'), ctx);
 }
 const { cats, items } = ctx.window.CL_DATA;
