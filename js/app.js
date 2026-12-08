@@ -28,7 +28,8 @@
       favs: [],
       days: [],
       // 一気見（大量流し見）: 1週間同じセットを毎日流す
-      flow: { size: 100, sec: 3, ear: true, week: { ja: null, ko: null }, stat: { ja: {}, ko: {} } },
+      // tests: 週末テストの結果 / weak: 苦手リスト（id → { miss: 間違えた回数, hits: 正解した日（dayNum）} 別々の日に2回正解で外れる）
+      flow: { size: 100, sec: 3, ear: true, testSec: 5, week: { ja: null, ko: null }, stat: { ja: {}, ko: {} }, tests: { ja: [], ko: [] }, weak: { ja: {}, ko: {} } },
       meta: { savedAt: 0, owner: null }
     };
   }
@@ -43,7 +44,9 @@
       days: Array.isArray(o.days) ? o.days : [],
       flow: o.flow ? Object.assign(d.flow, o.flow, {
         week: Object.assign(d.flow.week, o.flow.week),
-        stat: Object.assign(d.flow.stat, o.flow.stat)
+        stat: Object.assign(d.flow.stat, o.flow.stat),
+        tests: Object.assign(d.flow.tests, o.flow.tests),
+        weak: Object.assign(d.flow.weak, o.flow.weak)
       }) : d.flow,
       // savedAt: 最後に保存した時刻（同期でどちらが新しいかの判定に使う） / owner: この記録の持ち主（ログイン中の人の id）
       meta: Object.assign(d.meta, o.meta)
@@ -569,7 +572,9 @@
   function flowWeek() {
     const tgt = S.settings.target;
     let w = F().week[tgt];
-    if (!w || dayNum() - w.start >= 7) { w = buildWeek(w); F().week[tgt] = w; save(); }
+    // 7日たっても、週末テストを受けるか飛ばすまでは次の週に進まない（2週間たったら自動で進む）
+    const age = w ? dayNum() - w.start : 0;
+    if (!w || (age >= 7 && w.test) || age >= 14) { w = buildWeek(w); F().week[tgt] = w; save(); }
     const kept = w.ids.filter((id) => byId[id]);
     if (kept.length < w.ids.length && !Object.keys(w.done).length) {
       // データから消えた語があり、今週まだ1日も流していなければ、開始日はそのままでセットを作り直す
@@ -585,11 +590,15 @@
     const order = new Map(items.map((it, i) => [it.id, i]));
     const freqSort = (a, b) => (b.freq || 0) - (a.freq || 0) || order.get(a.id) - order.get(b.id);
     const s = (it) => st[it.id] || { w: 0, u: 0, lu: 0 };
+    // 苦手リスト（テストで間違えた語）→ 先週「？」を押した語 → まだ流していない語 → 流した回数の少ない語
+    const weak = F().weak[S.settings.target] || {};
     const rank = (pool) => {
-      const unsure = pool.filter((it) => s(it).lu > 0).sort((a, b) => s(b).lu - s(a).lu || freqSort(a, b));
-      const fresh = pool.filter((it) => !s(it).w && !s(it).lu).sort(freqSort);
-      const rest = pool.filter((it) => s(it).w && !s(it).lu).sort((a, b) => s(a).w - s(b).w || freqSort(a, b));
-      return unsure.concat(fresh, rest);
+      const wk = pool.filter((it) => weak[it.id]).sort((a, b) => weak[b.id].miss - weak[a.id].miss || freqSort(a, b));
+      const rest0 = pool.filter((it) => !weak[it.id]);
+      const unsure = rest0.filter((it) => s(it).lu > 0).sort((a, b) => s(b).lu - s(a).lu || freqSort(a, b));
+      const fresh = rest0.filter((it) => !s(it).w && !s(it).lu).sort(freqSort);
+      const rest = rest0.filter((it) => s(it).w && !s(it).lu).sort((a, b) => s(a).w - s(b).w || freqSort(a, b));
+      return wk.concat(unsure, fresh, rest);
     };
     // 単語とコール例を FLOW_EX_RATIO の割合で混ぜる。片方が足りなければもう片方で埋める
     const size = F().size;
@@ -626,10 +635,32 @@
     const seg = (key, v, label) => `<button class="seg${f[key] === v ? ' on' : ''}" data-fset="${key}" data-v="${v}" aria-pressed="${f[key] === v}">${esc(label)}</button>`;
     const minutes = Math.max(1, Math.round((w.ids.length * (f.sec + 1.8)) / 60));
     const exN = w.ids.filter((id) => byId[id].cat === 'example').length;
+    const testOpen = di >= 6 && !w.test;
+    const overdue = di >= 7 && !w.test;
+    const tests = F().tests[S.settings.target];
+    const lastTest = tests[tests.length - 1];
+    const weakIds = Object.keys(weakStore()).filter((id) => byId[id]);
+    const testCard = testOpen ? `
+      <section class="panel test-card">
+        <span class="eyebrow">${esc(t('testEyebrow'))}</span>
+        <h3>${esc(t('testTitle'))}</h3>
+        <p class="muted small">${esc(overdue ? t('testOverdue') : t('testDesc', { n: w.ids.length, sec: F().testSec }))}</p>
+        <button class="btn primary big" data-act="tstart">${ICON.play}${esc(t('testStart'))}</button>
+        ${overdue ? `<button class="btn ghost small test-skip" data-act="tskip">${esc(t('testSkip'))}</button>` : ''}
+      </section>` : '';
+    const weakCard = weakIds.length || lastTest ? `
+      <section class="panel weak-card">
+        <div class="weak-top"><div><span class="eyebrow">${esc(t('weakEyebrow'))}</span><h3>${esc(t('weakTitle'))} <small>${weakIds.length}</small></h3></div>
+          ${lastTest ? `<span class="tag">${esc(t('testLast', { ok: lastTest.ok, n: lastTest.n }))}</span>` : ''}</div>
+        ${weakIds.length ? `<p class="muted small">${esc(t('weakDesc'))}</p>
+          <ul class="team-unsure">${weakIds.slice(0, 8).map((id) => `<li lang="${htmlLang(S.settings.target)}">${esc(textIn(byId[id], S.settings.target))}</li>`).join('')}${weakIds.length > 8 ? `<li>+${weakIds.length - 8}</li>` : ''}</ul>
+          <button class="btn big" data-act="tweak">${esc(t('weakStart'))}</button>` : `<p class="muted small">${esc(t('weakNone'))}</p>`}
+      </section>` : '';
     $('#view').innerHTML = `
-      <section class="hero">
+      ${overdue ? testCard : ''}
+      <section class="hero${overdue ? ' is-locked' : ''}">
         <div class="hero-top">
-          <div><span class="eyebrow">${esc(t('flowEyebrow'))}</span><h2>DAY ${di + 1} <small>/ 7</small></h2></div>
+          <div><span class="eyebrow">${esc(t('flowEyebrow'))}</span><h2>DAY ${Math.min(di + 1, 7)} <small>/ 7</small></h2></div>
           <span class="hero-wave">${ICON.wave}</span>
         </div>
         ${weekDots(w)}
@@ -638,9 +669,11 @@
           <div><b>${exN}</b><span>${esc(t('examples'))}</span></div>
           <div><b>${minutes}</b><span>${esc(t('statMin'))}</span></div>
         </div>
-        <button class="btn primary big" data-act="fstart">${ICON.play}${esc(w.done[di] ? t('flowAgain') : t('flowStart', { m: minutes }))}</button>
+        ${overdue ? '' : `<button class="btn primary big" data-act="fstart">${ICON.play}${esc(w.done[di] ? t('flowAgain') : t('flowStart', { m: minutes }))}</button>`}
         <p class="hero-intro">${esc(t('flowIntro'))}</p>
       </section>
+      ${overdue ? '' : testCard}
+      ${weakCard}
       <details class="fold">
         <summary>${esc(t('flowSettings'))}</summary>
         <div class="fold-body">
@@ -649,6 +682,8 @@
           <span class="eyebrow">${esc(t('flowSec'))}</span>
           <div class="segs">${FLOW_SECS.map((n) => seg('sec', n, t('flowSecN', { n }))).join('')}</div>
           <label class="switch"><input type="checkbox" id="flow-ear" ${f.ear ? 'checked' : ''}><span>${esc(t('flowEar'))}</span></label>
+          <span class="eyebrow">${esc(t('testSecLabel'))}</span>
+          <div class="segs">${TEST_SECS.map((n) => seg('testSec', n, t('flowSecN', { n }))).join('')}</div>
           <p class="muted small">${esc(t('flowSizeNote'))}</p>
         </div>
       </details>`;
@@ -736,6 +771,8 @@
   }
 
   function onFlowClick(e) {
+    const opt = e.target.closest('[data-topt]');
+    if (opt && ftest) return answerTest(Number(opt.dataset.topt), false);
     const btn = e.target.closest('[data-act], [data-fset]');
     if (!btn) return;
     if (btn.dataset.fset) {
@@ -748,6 +785,10 @@
       return renderFlowSetup();
     }
     const act = btn.dataset.act;
+    if (ftest) return onTestClick(act, btn);
+    if (act === 'tstart') return startTest('week', flowWeek().ids.map((id) => byId[id]));
+    if (act === 'tweak') return startTest('weak', Object.keys(weakStore()).map((id) => byId[id]).filter(Boolean));
+    if (act === 'tskip') { flowWeek().test = 'skip'; save(); return renderFlowSetup(); }
     if (act === 'fstart') return startFlow();
     if (act === 'fsetup') { stopFlow(); flow = null; return renderFlowSetup(); }
     if (!flow) return;
@@ -783,7 +824,188 @@
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden && flow && !flow.paused) { flow.paused = true; stopFlow(); renderFlowCard(); }
+    if (document.hidden) pauseTest();
   });
+
+  /* ---------- 週末テスト・苦手復習 ----------
+   * 音声だけを流し、意味を4択（＋「わからない」）で選ぶ。音声が終わってから testSec 秒で時間切れ。
+   * 間違い・わからない・時間切れは苦手リストへ。苦手の語は別々の日に2回正解すると外れる。 */
+  const TEST_SECS = [3, 5, 8];
+  let ftest = null;
+  let testTimers = [];
+  const weakStore = () => F().weak[S.settings.target];
+  function clearTestTimers() { testTimers.forEach(clearTimeout); testTimers = []; }
+  function pauseTest() {
+    if (!ftest || ftest.done) return;
+    clearTestTimers(); hush();
+    if (ftest.answered === null) { ftest.paused = true; ftest.timing = false; }
+    if (ui.tab === 'flow') renderTest();
+  }
+  function startTest(kind, list) {
+    stopFlow(); flow = null;
+    if (!list.length) return;
+    ftest = { kind, qs: shuffle(list), i: 0, answered: null, options: [], results: [], paused: false, token: 0 };
+    nextTest();
+    window.scrollTo(0, 0);
+  }
+  // 誤答の選択肢: 同じ分類から、意味の表記が重ならないものを3つ。足りなければ単語どうし・例文どうしから
+  function testOptions(it) {
+    const native = S.settings.native;
+    const isEx = it.cat === 'example';
+    const seen = new Set([textIn(it, native)]);
+    const out = [];
+    const take = (pool) => {
+      for (const x of shuffle(pool)) {
+        if (out.length >= 3) break;
+        const l = textIn(x, native);
+        if (x.id === it.id || !l || seen.has(l)) continue;
+        seen.add(l); out.push(x);
+      }
+    };
+    take(items.filter((x) => x.cat === it.cat));
+    take(items.filter((x) => (x.cat === 'example') === isEx));
+    return shuffle([it].concat(out));
+  }
+  function nextTest() {
+    clearTestTimers();
+    if (ftest.i >= ftest.qs.length) return finishTest();
+    Object.assign(ftest, { options: testOptions(ftest.qs[ftest.i]), answered: null, paused: false, timing: false });
+    renderTest();
+    playTestAudio();
+  }
+  function playTestAudio() {
+    const token = ++ftest.token;
+    const it = ftest.qs[ftest.i];
+    let started = false;
+    const begin = () => {
+      if (started || !ftest || ftest.token !== token || ftest.answered !== null || ftest.paused) return;
+      started = true;
+      ftest.timing = true;
+      renderTest();
+      testTimers.push(setTimeout(() => { if (ftest && ftest.token === token && ftest.answered === null) answerTest(-1, true); }, F().testSec * 1000));
+    };
+    ftest.begin = begin;
+    testTimers.push(setTimeout(begin, 6000)); // 音声の終了通知が来ない端末向け
+    speakItem(it, begin);
+  }
+  function recordWeak(id, ok) {
+    const W = weakStore();
+    const d = dayNum();
+    if (!ok) {
+      const w = W[id] || { miss: 0, hits: [] };
+      w.miss++; w.hits = []; w.last = d;
+      W[id] = w;
+      return;
+    }
+    const w = W[id];
+    if (!w) return;
+    if (!w.hits.includes(d)) w.hits.push(d);
+    if (w.hits.length >= 2) delete W[id];
+  }
+  function answerTest(idx, timeout) {
+    if (!ftest || ftest.done || ftest.answered !== null || ftest.paused) return;
+    clearTestTimers(); hush();
+    const it = ftest.qs[ftest.i];
+    const ok = idx >= 0 && ftest.options[idx].id === it.id;
+    Object.assign(ftest, { answered: idx, timeout: !!timeout, timing: false });
+    ftest.results.push({ id: it.id, ok });
+    recordWeak(it.id, ok);
+    markStudied();
+    save();
+    renderTest();
+    if (!ok) speakItem(it); // 間違えたときは、答えを見ながらもう一度聞く
+    testTimers.push(setTimeout(() => { if (ftest && ftest.answered !== null && !ftest.done) { ftest.i++; nextTest(); } }, ok ? 1100 : 3200));
+  }
+  function finishTest() {
+    clearTestTimers(); hush();
+    const res = ftest.results;
+    const okN = res.filter((r) => r.ok).length;
+    const wrong = [...new Set(res.filter((r) => !r.ok).map((r) => r.id))];
+    if (ftest.kind === 'week') {
+      const w = flowWeek();
+      w.test = 'done';
+      const list = F().tests[S.settings.target];
+      list.push({ week: w.start, at: Date.now(), n: res.length, ok: okN, wrong });
+      if (list.length > 30) list.shift();
+    }
+    save();
+    ftest.done = { okN, n: res.length, wrong };
+    renderTestResult();
+  }
+  function renderTest() {
+    if (ftest.done) return renderTestResult();
+    const it = ftest.qs[ftest.i];
+    const { target, native } = S.settings;
+    const a = ftest.answered;
+    const pct = Math.round((ftest.i / ftest.qs.length) * 100);
+    const title = { week: t('testTitle'), weak: t('weakTitle'), retry: t('testRetry') }[ftest.kind];
+    let stage;
+    if (ftest.paused) {
+      stage = `<div class="wave paused"><i></i><i></i><i></i><i></i><i></i></div><span class="listen">${esc(t('testPaused'))}</span>`;
+    } else if (a === null) {
+      stage = `<div class="wave"><i></i><i></i><i></i><i></i><i></i></div><span class="listen">${esc(t('testListen'))}</span>`
+        + (ftest.timing ? `<div class="cd hot"><i style="animation-duration:${F().testSec}s"></i></div>` : '');
+    } else {
+      const ok = a >= 0 && ftest.options[a].id === it.id;
+      const verdict = ok ? t('testRight') : ftest.timeout ? t('testTimeout') : a < 0 ? t('testGaveUp') : t('testWrong');
+      stage = `<span class="verdict ${ok ? 'ok' : 'ng'}">${esc(verdict)}</span>
+        <div class="stage-word" lang="${htmlLang(target)}">${esc(textIn(it, target))}</div>
+        <div class="ph-read">${readings(it).map((r) => `<span>${esc(r)}</span>`).join('')}</div>
+        <hr><div class="stage-mean" lang="${htmlLang(native)}">${esc(textIn(it, native))}</div>`;
+    }
+    const opts = ftest.options.map((o, i) => {
+      let cls = '';
+      if (a !== null) cls = o.id === it.id ? ' right' : i === a ? ' bad' : '';
+      return `<button class="opt${cls}" data-topt="${i}" lang="${htmlLang(native)}" ${a !== null || ftest.paused ? 'disabled' : ''}>${esc(textIn(o, native))}</button>`;
+    }).join('');
+    $('#view').innerHTML = `
+      <div class="progress"><div style="width:${pct}%"></div></div>
+      <div class="player-top"><span class="tag">${esc(title)}</span><span class="count-big"><b>${ftest.i + 1}</b> / ${ftest.qs.length}</span></div>
+      <button class="stage test-stage${it.cat === 'example' ? ' is-ex' : ''}" data-act="tsay" aria-live="polite">${stage}</button>
+      <div class="opts test-opts">${opts}
+        <button class="opt unknown${a === -1 && !ftest.timeout ? ' bad' : ''}" data-topt="-1" ${a !== null || ftest.paused ? 'disabled' : ''}>？ ${esc(t('testUnknown'))}</button>
+      </div>
+      <div class="row-btns test-foot">
+        <button class="btn ghost" data-act="tquit">${esc(t('testQuit'))}</button>
+        ${ftest.paused ? `<button class="btn primary" data-act="tresume">${ICON.play}${esc(t('flowResume'))}</button>`
+          : a !== null ? `<button class="btn primary" data-act="tnext">${esc(t('next'))} ${ICON.next}</button>` : ''}
+      </div>`;
+  }
+  function renderTestResult() {
+    const { okN, n, wrong } = ftest.done;
+    const { target, native } = S.settings;
+    const rows = wrong.map((id) => byId[id]).filter(Boolean).map((it) => `<li><span class="miss-row"><button class="icon-btn speak sm" data-act="tspeak" data-id="${it.id}" aria-label="${esc(t('speak'))}">${speakerIcon}</button>
+      <span><span lang="${htmlLang(target)}">${esc(textIn(it, target))}</span><br><span class="muted" lang="${htmlLang(native)}">${esc(textIn(it, native))}</span></span></span></li>`).join('');
+    $('#view').innerHTML = `
+      <section class="panel done-hero">
+        <div class="done-mark">${ICON.check}</div>
+        <span class="eyebrow">${esc({ week: t('testTitle'), weak: t('weakTitle'), retry: t('testRetry') }[ftest.kind])}</span>
+        <div class="score-big"><b>${okN}</b> / ${n}</div>
+        <p>${esc(wrong.length ? t('testDoneSub', { w: wrong.length }) : t('testPerfect'))}</p>
+      </section>
+      ${rows ? `<section class="panel"><h3>${esc(t('testWrongList'))}</h3><ul class="miss">${rows}</ul></section>` : ''}
+      <div class="row-btns">
+        ${wrong.length ? `<button class="btn primary" data-act="tretry">${esc(t('testRetryWrong'))}</button>` : ''}
+        <button class="btn ${wrong.length ? 'ghost' : 'primary'}" data-act="tback">${esc(t('backToSetup'))}</button>
+      </div>`;
+  }
+  function onTestClick(act, btn) {
+    if (act === 'tspeak') return speakItem(byId[btn.dataset.id]);
+    if (act === 'tback') { clearTestTimers(); ftest = null; return renderFlowSetup(); }
+    if (act === 'tretry') return startTest('retry', ftest.done.wrong.map((id) => byId[id]).filter(Boolean));
+    if (ftest.done) return;
+    if (act === 'tsay') {
+      const it = ftest.qs[ftest.i];
+      return ftest.answered === null && !ftest.paused ? speakItem(it, ftest.begin) : speakItem(it);
+    }
+    if (act === 'tresume') return nextTest();
+    if (act === 'tnext') { clearTestTimers(); ftest.i++; return nextTest(); }
+    if (act === 'tquit') {
+      if (!confirm(t('testQuitConfirm'))) return;
+      clearTestTimers(); hush(); ftest = null;
+      return renderFlowSetup();
+    }
+  }
 
   /* ---------- view: stats ---------- */
   function renderStats() {
@@ -832,7 +1054,7 @@
    * ログアウトしたら端末の記録は消す（サーバーには残る）。 */
   const SY = window.CL_SYNC;
   const sync = { ready: false, busy: false, ok: 0, err: false, timer: null };
-  function busyNow() { return !!(flow || session || quiz); }
+  function busyNow() { return !!(flow || session || quiz || (ftest && !ftest.done)); }
   function schedulePush() {
     if (!SY || !SY.session || !sync.ready) return;
     clearTimeout(sync.timer);
@@ -862,7 +1084,7 @@
       const remoteNewer = remote && (!mine || ((remote.meta && remote.meta.savedAt) || 0) > S.meta.savedAt);
       if (remoteNewer) {
         if (busyNow() && quiet) return; // 学習の途中なら、ここでは入れ替えない（次の機会に）
-        stopFlow(); flow = null; session = null; quiz = null;
+        stopFlow(); clearTestTimers(); flow = null; session = null; quiz = null; ftest = null;
         replaceState(remote);
         S.meta.owner = uid;
         try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
@@ -906,7 +1128,7 @@
     await pushNow();
     await SY.logout();
     sync.ready = false;
-    stopFlow(); flow = null; session = null; quiz = null;
+    stopFlow(); clearTestTimers(); flow = null; session = null; quiz = null; ftest = null;
     replaceState(null);
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
     if (ui.tab === 'team') ui.tab = 'flow';
@@ -941,6 +1163,13 @@
       const last = d.days.length ? d.days[d.days.length - 1] : '';
       let weekHtml = `<p class="muted small">${esc(t('teamNoWeek'))}</p>`;
       let unsureHtml = '';
+      // 週末テストの点数（新しい順に4回分）と苦手リスト（間違えた回数の多い順）
+      const tests = (d.flow.tests[tgt] || []).slice(-4).reverse();
+      const testHtml = tests.length ? `<div class="team-tests"><span class="eyebrow">${esc(t('teamTests'))}</span>
+        <div class="team-scores">${tests.map((x, i) => `<span class="${i ? 'old' : 'now'}"><b>${x.ok}</b>/${x.n}</span>`).join('')}</div></div>` : '';
+      const weak = Object.entries(d.flow.weak[tgt] || {}).filter(([id]) => byId[id]).sort((a, b) => b[1].miss - a[1].miss);
+      const weakHtml = weak.length ? `<p class="eyebrow">${esc(t('teamWeak', { n: weak.length }))}</p><ul class="team-unsure weak">${weak.slice(0, 12).map(([id, x]) =>
+        `<li><span lang="${htmlLang(tgt)}">${esc(textIn(byId[id], tgt))}</span>${x.miss > 1 ? ` <b>×${x.miss}</b>` : ''}</li>`).join('')}${weak.length > 12 ? `<li>+${weak.length - 12}</li>` : ''}</ul>` : '';
       if (w) {
         const di = dayNum() - w.start;
         const nDone = Object.keys(w.done || {}).length;
@@ -960,7 +1189,9 @@
           <div class="stat"><b class="c-done">${done}</b><span>${esc(t('mastered'))}</span></div>
           <div class="stat"><b class="c-learn">${learn}</b><span>${esc(t('learning'))}</span></div>
         </div>
+        ${testHtml}
         ${unsureHtml}
+        ${weakHtml}
       </section>`;
     }).join('');
     $('#view').innerHTML = head + `<p class="count">${esc(t('teamAt', { at: fmt(team.at) }))}</p>` + (cards || `<p class="empty">${esc(t('teamEmpty'))}</p>`);
@@ -1045,6 +1276,8 @@
     quiz = null;
     stopFlow();
     flow = null;
+    clearTestTimers();
+    ftest = null;
     applyChrome();
     renderSettings();
     render();
@@ -1068,7 +1301,7 @@
 
   function render() {
     if (ui.tab === 'list') renderList();
-    else if (ui.tab === 'flow') (flow ? renderFlowCard() : renderFlowSetup());
+    else if (ui.tab === 'flow') (ftest ? renderTest() : flow ? renderFlowCard() : renderFlowSetup());
     else if (ui.tab === 'cards') (session ? renderCard() : renderCardsSetup());
     else if (ui.tab === 'quiz') (quiz ? (quiz.finished ? renderQuizResult() : renderQuestion()) : renderQuizSetup());
     else if (ui.tab === 'team') renderTeam();
@@ -1094,6 +1327,7 @@
     // 一気見は自動送りなので、タブを離れたら必ず止めて最初からやり直す
     stopFlow();
     flow = null;
+    pauseTest(); // テストは途中で止めておき、一気見タブに戻ったら続きから
     ui.tab = b.dataset.tab;
     hush();
     applyChrome();
@@ -1112,7 +1346,7 @@
     if (b.dataset.act === 'logout') doLogout();
     if (b.dataset.act === 'team') {
       dlg.close();
-      stopFlow(); flow = null; session = null; quiz = null;
+      stopFlow(); clearTestTimers(); flow = null; session = null; quiz = null; ftest = null;
       ui.tab = 'team'; applyChrome(); loadTeam(); window.scrollTo(0, 0);
     }
   });

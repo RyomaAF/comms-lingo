@@ -459,3 +459,31 @@ dialog::backdrop { background: rgb(0 0 0 / .55); backdrop-filter: blur(2px); }
   * { transition: none !important; }
   .wave i { animation: none; }
 }
+
+/* ---------- 週末テスト・苦手リスト ---------- */
+.test-card { border-color: color-mix(in srgb, var(--hot) 45%, var(--line)); display: grid; gap: 8px; }
+.test-card h3, .weak-card h3 { margin: 2px 0 0; }
+.test-card .test-skip { justify-self: center; }
+.hero.is-locked { opacity: .55; }
+.weak-card { display: grid; gap: 8px; }
+.weak-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.weak-card h3 small { color: var(--hot); font-weight: 800; }
+.weak-card .team-unsure { margin: 0; }
+.test-stage { min-height: 200px; }
+.test-opts { margin-top: 12px; }
+.test-opts .opt { text-align: left; }
+.opt.unknown { color: var(--muted); border-style: dashed; }
+.cd.hot i { background: var(--hot); }
+.verdict { font-size: .82rem; font-weight: 900; letter-spacing: .08em; padding: 3px 12px; border-radius: 999px; margin-bottom: 6px; }
+.verdict.ok { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.verdict.ng { color: var(--bad); background: var(--hot-soft); }
+.test-foot { margin-top: 12px; }
+.score-big { font-size: 1.3rem; color: var(--muted); font-weight: 700; margin-top: 4px; }
+.score-big b { font-size: 3rem; color: var(--text); font-weight: 900; }
+.miss-row { display: flex; align-items: center; gap: 10px; }
+.team-tests { margin-top: 10px; }
+.team-scores { display: flex; gap: 10px; align-items: baseline; margin-top: 4px; }
+.team-scores span { color: var(--muted); font-size: .86rem; }
+.team-scores .now b { font-size: 1.4rem; color: var(--text); }
+.team-scores .old b { font-size: 1rem; }
+.team-unsure.weak li { background: var(--surface-3); }

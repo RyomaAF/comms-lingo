@@ -1,6 +1,6 @@
 /* Comms Lingo: service worker (offline cache)
  * データやコードを更新したら VERSION を上げてください。 */
-const VERSION = 'commslingo-1.4.0';
+const VERSION = 'commslingo-1.5.0';
 const ASSETS = [
   './', 'index.html', 'css/style.css',
   'js/data.js', 'js/data-ins.js', 'audio/ja/index.js', 'js/reading.js', 'js/i18n.js', 'js/sync.js', 'js/app.js',
