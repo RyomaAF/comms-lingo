@@ -6,7 +6,15 @@
 (function () {
   'use strict';
 
-  const { items } = window.CL_DATA;
+  const { items, cats } = window.CL_DATA;
+
+  // 本家の語のうち INS では要らないもの（Ryoma の判断）
+  const DROP_CATS = ["agent", "weapon", "map"];
+  const DROP_IDS = ["ch-thx", "ch-gj", "ch-hi", "ch-lol", "r-clutch", "r-ace", "r-niceshot"];
+  for (let i = items.length - 1; i >= 0; i--) {
+    if (DROP_CATS.includes(items[i].cat) || DROP_IDS.includes(items[i].id)) items.splice(i, 1);
+  }
+  for (let i = cats.length - 1; i >= 0; i--) if (DROP_CATS.includes(cats[i].id)) cats.splice(i, 1);
   const P = (id, cat, en, ja, jaRead, ko, koKana, note, extra) =>
     Object.assign(
       { id, cat, en, ja, jaRead: jaRead || ja, ko, koKana,
@@ -20,60 +28,42 @@
     "l-mid": 109,
     "l-main": 66,
     "l-site": 54,
-    "agent-omen": 49,
     "l-right": 42,
     "ch-ok": 41,
     "c-one": 38,
     "t-wait": 32,
-    "agent-chamber": 30,
     "l-left": 29,
-    "agent-fade": 26,
     "c-steps": 24,
     "a-smoke": 23,
     "l-behind": 22,
     "b-nice": 19,
     "a-drone": 17,
-    "agent-viper": 17,
-    "agent-cypher": 17,
-    "agent-neon": 16,
     "l-heaven": 15,
     "a-flash": 14,
     "s-planted": 13,
     "ch-wow": 12,
-    "agent-sage": 12,
     "b-sorry": 10,
     "l-long": 9,
-    "agent-raze": 9,
     "t-cover": 8,
     "e-save": 8,
-    "agent-harbor": 8,
     "c-last": 7,
-    "agent-yoru": 7,
     "b-wp": 6,
     "l-short": 6,
     "e-eco": 6,
-    "agent-waylay": 6,
     "b-thanks": 5,
     "l-box": 5,
     "t-trade": 5,
     "r-danger": 4,
     "t-rota": 4,
-    "weapon-judge": 4,
     "a-wall": 4,
     "b-ok": 3,
     "c-dmg": 3,
     "a-rez": 3,
     "r-close": 2,
-    "weapon-marshal": 2,
-    "weapon-vandal": 2,
-    "weapon-bucky": 2,
     "b-gg": 1,
     "l-default": 1,
     "t-time": 1,
-    "t-fallback": 1,
-    "weapon-ghost": 1,
-    "weapon-bulldog": 1,
-    "weapon-classic": 1
+    "t-fallback": 1
   };
   items.forEach((it) => { if (FREQ[it.id]) it.freq = FREQ[it.id]; });
 
@@ -103,10 +93,10 @@
       ["サイトごとの人数配分。「1B」も同じ意味。", "사이트별 인원 배치. 「1B」도 같은 뜻이에요.", "How many players on each site. \"1B\" means the same."], { freq: 43 }),
     P("ins-care", "tactics", "Watch out for", "ケア", null, "조심해 / 경계", "チョシメ",
       ["「オペケア」= オペに注意。", "「オペケア」= 오퍼 조심.", "\"オペケア\" = watch for the Op."], { freq: 43 }),
-    P("ins-op", "weapon", "Op (Operator)", "オペ", null, "오퍼 (오퍼레이터)", "オポ",
+    P("ins-op", "callout", "Op (Operator)", "オペ", null, "오퍼 (오퍼레이터)", "オポ",
       ["「Aオペ」= Aにオペがいる。", "「Aオペ」= A에 오퍼 있어.", "\"Aオペ\" = Op at A."], { freq: 43 }),
-    P("ins-ame", "place", "A main / B main (short)", "Aメ / Bメ", "エーメ / ビーメ", "A 메인 / B 메인 (줄임말)", "エイ メイン",
-      ["「エメ」「ビメ」と聞こえる。", "「에메」「비메」처럼 들려요.", "Sounds like \"eme\" / \"bime\"."], { freq: 40 }),
+    P("ins-ame", "place", "A main / B main", "Aメイン / Bメイン", "エーメイン / ビーメイン", "A 메인 / B 메인", "エイ メイン / ビ メイン",
+      null, { freq: 40 }),
     P("ins-contact", "tactics", "Contact (silent push)", "コンタクト", null, "컨택 (조용히 붙기)", "コンテク",
       ["足音を消して近づき、接敵したら一気に攻める。", "발소리 없이 다가가서 마주치면 한 번에 들어가기.", "Walk in silently, then go all in on contact."], { freq: 38 }),
     P("ins-kiteru", "callout", "They're coming", "来てる", "きてる", "오고 있어", "オゴ イッソ",
@@ -359,7 +349,7 @@
     X("ex-care", "オペケアして", "オペケアして", "오퍼 조심해", "オポ ジョシムヘ", "Watch for the Op", ["ins-care", "ins-op"]),
     X("ex-care2", "裏ケアお願い", "うらケアおねがい", "뒤 좀 봐 줘", "トゥィ ジョム ブァ ジュォ", "Watch the flank, please", ["ins-care", "l-behind"]),
     X("ex-op", "ミッドにオペいる", "ミッドにオペいる", "미드에 오퍼 있어", "ミドゥエ オポ イッソ", "There's an Op mid", ["ins-op", "ins-iru"]),
-    X("ex-ame", "Aメ止まってる", "エーメとまってる", "A 메인에서 멈춰 있어", "A メイネソ モムチュォ イッソ", "They're holding at A main", ["ins-ame"]),
+    X("ex-ame", "Aメイン止まってる", "エーメインとまってる", "A 메인에서 멈춰 있어", "A メイネソ モムチュォ イッソ", "They're holding at A main", ["ins-ame"]),
     X("ex-kiteru", "B来てる来てる", "ビーきてるきてる", "B로 오고 있어", "Bロ オゴ イッソ", "They're coming B", ["ins-kiteru"]),
     X("ex-line", "ライン上げていこう", "ラインあげていこう", "라인 올리자", "ライン オルリジャ", "Push the line up", ["ins-line", "ins-ageru"]),
     X("ex-camera", "カメラ壊して", "カメラこわして", "카메라 부숴 줘", "カメラ ブスォ ジュォ", "Break the camera", ["ins-camera", "ins-kowasu"]),
@@ -374,7 +364,7 @@
     X("ex-drop", "俺ドロップ入るね", "おれドロップはいるね", "내가 드롭으로 들어갈게", "ネガ ドゥロプロ ドゥロガルゲ", "I'll go through drop", ["ins-drop"]),
     X("ex-fight", "このファイト勝つわ", "このファイトかつわ", "이 교전 이길게", "イ ギョジョン イギルゲ", "I'll win this fight", ["ins-fight"]),
     X("ex-ult", "ウルトある？", "ウルトある？", "궁 있어?", "クン イッソ?", "Got ult?", ["ins-ult"]),
-    X("ex-ultcare", "オーメンのウルトケアして", "オーメンのウルトケアして", "오멘 궁 조심해", "オメン グン ジョシムヘ", "Watch for Omen's ult", ["ins-ultcare", "agent-omen"]),
+    X("ex-ultcare", "オーメンのウルトケアして", "オーメンのウルトケアして", "오멘 궁 조심해", "オメン グン ジョシムヘ", "Watch for Omen's ult", ["ins-ultcare"]),
     X("ex-mitoku", "ここ見とくわ", "ここみとくわ", "여기 봐 둘게", "ヨギ ブァ ドゥルゲ", "I'll watch here", ["ins-miteru"]),
     X("ex-open", "Bオープン！", "ビーオープン！", "B 열렸어!", "B ヨルリョッソ!", "B is open!", ["ins-open"]),
     X("ex-opendoor", "Aオープンドア", "エーオープンドア", "A 문 열렸어", "A ムン ヨルリョッソ", "A door is open", ["ins-opendoor"]),
@@ -459,7 +449,7 @@
     X("ex-amai", "チェック甘いよ", "チェックあまいよ", "체크가 허술해", "チェクガ ホスルヘ", "Your check is sloppy", ["ins-amai", "ins-check"]),
     X("ex-wait", "待って、まだ行かないで", "まって、まだいかないで", "기다려, 아직 가지 마", "キダリョ, アジク カジ マ", "Wait, don't go yet", ["t-wait"]),
     X("ex-steps", "B音した", "ビーおとした", "B에서 소리 났어", "Bエソ ソリ ナッソ", "Heard something at B", ["c-steps"]),
-    X("ex-chamber", "チェンバーAにいる", "チェンバーエーにいる", "체임버 A에 있어", "チェイムボ Aエ イッソ", "Chamber is at A", ["agent-chamber"]),
+    X("ex-chamber", "チェンバーAにいる", "チェンバーエーにいる", "체임버 A에 있어", "チェイムボ Aエ イッソ", "Chamber is at A", ["ins-iru"]),
     X("ex-one", "1人ミッド、1人B", "ひとりミッド、ひとりビー", "한 명 미드, 한 명 B", "ハン ミョン ミドゥ, ハン ミョン B", "One mid, one B", ["c-one", "l-mid"])
   );
 })();
