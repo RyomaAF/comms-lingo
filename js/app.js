@@ -139,9 +139,38 @@
     return list.find((v) => /natural|online|google/i.test(v.name)) || list[0] || null;
   }
   let warnedVoice = false;
+
+  // 日本語は VOICEVOX で作った音声ファイル（audio/ja/<id>.mp3）を優先する。無い語と韓国語は端末の読み上げ
+  const audioJa = window.CL_AUDIO_JA || {};
+  const player = typeof Audio === 'function' ? new Audio() : null;
+  let playerDone = null;
+  let playToken = 0;
+  if (player) {
+    player.preload = 'auto';
+    player.addEventListener('ended', () => { const f = playerDone; playerDone = null; if (f) f(); });
+  }
+  function hush() {
+    playerDone = null;
+    playToken++;
+    if (player) player.pause();
+    if (hasTts) speechSynthesis.cancel();
+  }
+  function playFile(id, fallbackText, onend) {
+    hush();
+    playerDone = onend || null;
+    const token = ++playToken;
+    // ファイルが読めない（オフラインで未キャッシュなど）ときは端末の読み上げに切り替える
+    const fallback = () => { if (token !== playToken) return; playToken++; speak(fallbackText, 'ja', onend); };
+    player.onerror = fallback;
+    player.src = `audio/ja/${id}.mp3?v=${audioJa[id]}`;
+    // 読み上げの速さの既定（0.9）を音声ファイルの等倍にあてる
+    player.playbackRate = Math.min(1.5, Math.max(0.5, S.settings.rate / 0.9));
+    const p = player.play();
+    if (p && p.catch) p.catch(fallback);
+  }
   function speak(text, lang, onend) {
+    hush();
     if (!hasTts) { toast(t('noTts')); if (onend) onend(); return; }
-    speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     if (onend) { u.onend = onend; u.onerror = onend; }
     u.lang = lang === 'ko' ? 'ko-KR' : 'ja-JP';
@@ -153,6 +182,7 @@
   }
   function speakItem(it, onend) {
     const lang = S.settings.target;
+    if (lang === 'ja' && player && audioJa[it.id]) return playFile(it.id, it.jaSay || it.ja, onend);
     speak(lang === 'ko' ? (it.koSay || it.ko) : (it.jaSay || it.ja), lang, onend);
   }
 
@@ -556,7 +586,7 @@
     return { start: dayNum(), ids: picked.map((it) => it.id), done: {}, u: {} };
   }
   function clearFlowTimers() { flowTimers.forEach(clearTimeout); flowTimers = []; }
-  function stopFlow() { clearFlowTimers(); if (hasTts) speechSynthesis.cancel(); }
+  function stopFlow() { clearFlowTimers(); hush(); }
 
   const ICON = {
     play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13a1 1 0 0 0 1.5.86l10.6-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
@@ -789,6 +819,7 @@
     const opt = (v, cur, label) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${esc(label)}</option>`;
     const langOpts = (cur, list) => list.map((l) => opt(l, cur, t(l === 'ja' ? 'langJa' : l === 'ko' ? 'langKo' : 'langEn'))).join('');
     const voiceState = (l) => {
+      if (l === 'ja' && player && Object.keys(audioJa).length) return `<p class="ok">✔ ${esc(t('voiceFile'))}</p>`;
       if (!hasTts) return `<p class="warn">${esc(t('noTts'))}</p>`;
       return pickVoice(l)
         ? `<p class="ok">✔ ${esc(t('voiceOk', { lang: langName(l) }))}</p>`
@@ -808,6 +839,7 @@
       <p class="muted small">${esc(t('installHint'))}</p>
       ${deferredInstall ? `<button class="btn primary" data-act="install">${esc(t('install'))}</button>` : ''}
       <p class="muted small">${esc(t('disclaimer'))}</p>
+      <p class="muted small">${esc(t('voiceCredit'))}</p>
       <p class="muted small">Comms Lingo v${window.CL_VERSION}</p>`;
   }
 
@@ -876,7 +908,7 @@
     stopFlow();
     flow = null;
     ui.tab = b.dataset.tab;
-    if (hasTts) speechSynthesis.cancel();
+    hush();
     applyChrome();
     render();
     window.scrollTo(0, 0);
@@ -888,7 +920,7 @@
     if (e.target === dlg) dlg.close();
     const b = e.target.closest('[data-act]');
     if (!b) return;
-    if (b.dataset.act === 'test') speak(S.settings.target === 'ko' ? '안녕하세요, 한 명 남았어!' : 'こんにちは、ラスト1人！', S.settings.target);
+    if (b.dataset.act === 'test') (S.settings.target === 'ja' && byId['c-last'] ? speakItem(byId['c-last']) : speak(S.settings.target === 'ko' ? '안녕하세요, 한 명 남았어!' : 'こんにちは、ラスト1人！', S.settings.target));
     if (b.dataset.act === 'install' && deferredInstall) { deferredInstall.prompt(); deferredInstall = null; renderSettings(); }
   });
   dlg.addEventListener('change', onSettingsChange);

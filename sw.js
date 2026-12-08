@@ -1,9 +1,9 @@
 /* Comms Lingo: service worker (offline cache)
  * データやコードを更新したら VERSION を上げてください。 */
-const VERSION = 'commslingo-1.2.1';
+const VERSION = 'commslingo-1.3.0';
 const ASSETS = [
   './', 'index.html', 'css/style.css',
-  'js/data.js', 'js/data-ins.js', 'js/reading.js', 'js/i18n.js', 'js/app.js',
+  'js/data.js', 'js/data-ins.js', 'audio/ja/index.js', 'js/reading.js', 'js/i18n.js', 'js/app.js',
   'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'
 ];
 
