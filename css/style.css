@@ -409,6 +409,23 @@ h3 { font-size: 1rem; margin: 20px 0 8px; }
 .done-mark svg { width: 40px; height: 40px; }
 .done-hero p { margin: 6px 0 0; color: var(--muted); }
 
+/* ---------- account & team ---------- */
+.login { display: grid; gap: 0; margin-top: 10px; }
+.login input { width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); font-weight: 500; }
+.login .btn { margin-top: 2px; }
+.team-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.team-head h2 { margin-top: 2px; }
+.team-card h3 { margin: 0; font-size: 1.15rem; }
+.team-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.team-card > p { margin: 4px 0 0; }
+.team-week { margin-top: 12px; font-size: .88rem; font-weight: 700; }
+.team-week .week { margin: 8px 0 0; }
+.team-card .stat-row { margin: 14px 0 4px; }
+.team-card .eyebrow { margin-top: 12px; }
+.team-unsure { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.team-unsure li { background: var(--hot-soft); color: var(--text); border-radius: 999px; padding: 4px 10px; font-size: .86rem; font-weight: 600; }
+.team-unsure b { color: var(--hot); font-size: .78rem; }
+
 /* ---------- dialog ---------- */
 dialog {
   width: min(520px, calc(100vw - 24px)); max-height: calc(100dvh - 40px);

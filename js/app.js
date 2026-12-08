@@ -28,31 +28,40 @@
       favs: [],
       days: [],
       // 一気見（大量流し見）: 1週間同じセットを毎日流す
-      flow: { size: 100, sec: 3, ear: true, week: { ja: null, ko: null }, stat: { ja: {}, ko: {} } }
+      flow: { size: 100, sec: 3, ear: true, week: { ja: null, ko: null }, stat: { ja: {}, ko: {} } },
+      meta: { savedAt: 0, owner: null }
+    };
+  }
+  // 保存された記録（端末でもサーバーでも同じ形）を、足りない項目を補った状態にする
+  function normalize(o) {
+    const d = defaults();
+    if (!o) return d;
+    return {
+      settings: Object.assign(d.settings, o.settings),
+      progress: Object.assign(d.progress, o.progress),
+      favs: Array.isArray(o.favs) ? o.favs : [],
+      days: Array.isArray(o.days) ? o.days : [],
+      flow: o.flow ? Object.assign(d.flow, o.flow, {
+        week: Object.assign(d.flow.week, o.flow.week),
+        stat: Object.assign(d.flow.stat, o.flow.stat)
+      }) : d.flow,
+      // savedAt: 最後に保存した時刻（同期でどちらが新しいかの判定に使う） / owner: この記録の持ち主（ログイン中の人の id）
+      meta: Object.assign(d.meta, o.meta)
     };
   }
   function load() {
-    const d = defaults();
-    try {
-      const o = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (o) {
-        return {
-          settings: Object.assign(d.settings, o.settings),
-          progress: Object.assign(d.progress, o.progress),
-          favs: Array.isArray(o.favs) ? o.favs : [],
-          days: Array.isArray(o.days) ? o.days : [],
-          flow: o.flow ? Object.assign(d.flow, o.flow, {
-            week: Object.assign(d.flow.week, o.flow.week),
-            stat: Object.assign(d.flow.stat, o.flow.stat)
-          }) : d.flow
-        };
-      }
-    } catch (e) { /* storage unavailable */ }
-    return d;
+    try { return normalize(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { return defaults(); }
   }
   const S = load();
+  function replaceState(o) {
+    const n = normalize(o);
+    Object.keys(S).forEach((k) => delete S[k]);
+    Object.assign(S, n);
+  }
   function save() {
+    S.meta.savedAt = Date.now();
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
+    schedulePush();
   }
 
   const ui = { tab: 'flow', flowFold: false, listCat: 'all', query: '', cardCats: new Set(), quizCats: new Set(), quizMode: 'meaning' };
@@ -109,8 +118,8 @@
     markStudied();
     save();
   }
-  function streak() {
-    const set = new Set(S.days);
+  function streak(days) {
+    const set = new Set(days || S.days);
     const d = new Date();
     const key = (x) => x.getFullYear() + '-' + (x.getMonth() + 1) + '-' + x.getDate();
     if (!set.has(key(d))) d.setDate(d.getDate() - 1);
@@ -817,8 +826,176 @@
     }
   }
 
+  /* ---------- sync（ログインした人の記録をサーバーに保存） ----------
+   * 記録は丸ごと1つの JSON で、新しい方（meta.savedAt）を正とする。
+   * meta.owner はこの端末の記録の持ち主。別の人がログインしたら、端末の記録は使わずその人の記録を読む。
+   * ログアウトしたら端末の記録は消す（サーバーには残る）。 */
+  const SY = window.CL_SYNC;
+  const sync = { ready: false, busy: false, ok: 0, err: false, timer: null };
+  function busyNow() { return !!(flow || session || quiz); }
+  function schedulePush() {
+    if (!SY || !SY.session || !sync.ready) return;
+    clearTimeout(sync.timer);
+    sync.timer = setTimeout(pushNow, 2500);
+  }
+  async function pushNow() {
+    clearTimeout(sync.timer);
+    if (!SY || !SY.session || !sync.ready) return;
+    try {
+      S.meta.owner = SY.session.uid;
+      await SY.push(JSON.parse(JSON.stringify(S)));
+      sync.ok = Date.now(); sync.err = false;
+    } catch (e) {
+      sync.err = true;
+      if (e.loggedOut) onLoggedOut();
+    }
+    if (dlg.open) renderSettings();
+  }
+  // サーバーの記録と端末の記録を突き合わせる（ログイン直後、起動時、アプリに戻ってきたとき）
+  async function reconcile(quiet) {
+    if (!SY || !SY.session || sync.busy) return;
+    sync.busy = true;
+    const uid = SY.session.uid;
+    try {
+      const remote = await SY.pull();
+      const mine = S.meta.owner === uid;
+      const remoteNewer = remote && (!mine || ((remote.meta && remote.meta.savedAt) || 0) > S.meta.savedAt);
+      if (remoteNewer) {
+        if (busyNow() && quiet) return; // 学習の途中なら、ここでは入れ替えない（次の機会に）
+        stopFlow(); flow = null; session = null; quiz = null;
+        replaceState(remote);
+        S.meta.owner = uid;
+        try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
+        applyChrome(); render();
+        if (mine) toast(t('syncLoaded'));
+      } else {
+        if (!remote && S.meta.owner && !mine) {
+          // 別の人の記録が残っている端末に、記録の無い人がログインした: 端末の記録は引き継がない
+          replaceState(null); applyChrome(); render();
+        }
+        S.meta.owner = uid;
+        sync.ready = true;
+        save();
+        await pushNow();
+      }
+      sync.ready = true; sync.ok = Date.now(); sync.err = false;
+    } catch (e) {
+      sync.err = true;
+      if (e.loggedOut) onLoggedOut();
+    } finally {
+      sync.busy = false;
+      if (dlg.open) renderSettings();
+    }
+  }
+  function onLoggedOut() {
+    sync.ready = false;
+    if (ui.tab === 'team') { ui.tab = 'flow'; applyChrome(); render(); }
+  }
+  async function doLogin(id, pw) {
+    try {
+      await SY.login(id, pw);
+    } catch (e) {
+      toast(t(e.status === 400 ? 'loginFail' : 'netFail'));
+      return;
+    }
+    await reconcile(false);
+    toast(t('loginOk', { id: SY.session ? SY.session.name : id }));
+  }
+  async function doLogout() {
+    if (!confirm(t('logoutConfirm'))) return;
+    await pushNow();
+    await SY.logout();
+    sync.ready = false;
+    stopFlow(); flow = null; session = null; quiz = null;
+    replaceState(null);
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* ignore */ }
+    if (ui.tab === 'team') ui.tab = 'flow';
+    applyChrome(); render(); renderSettings();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!SY || !SY.session) return;
+    if (document.hidden) pushNow(); else reconcile(true);
+  });
+
+  /* ---------- view: team（スタッフ用: メンバーの進み具合） ---------- */
+  let team = null; // null: まだ読んでいない / { rows, at } / { err }
+  async function loadTeam() {
+    team = { loading: true };
+    renderTeam();
+    try { team = { rows: await SY.listAll(), at: Date.now() }; } catch (e) { team = { err: true }; if (e.loggedOut) onLoggedOut(); }
+    if (ui.tab === 'team') renderTeam();
+  }
+  function renderTeam() {
+    const fmt = (ms) => new Date(ms).toLocaleString(S.settings.ui === 'ko' ? 'ko-KR' : S.settings.ui === 'en' ? 'en-US' : 'ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const head = `<div class="team-head"><div><span class="eyebrow">${esc(t('teamEyebrow'))}</span><h2>${esc(t('teamTitle'))}</h2></div>
+      <button class="btn small" data-act="trefresh">${esc(t('teamRefresh'))}</button></div>`;
+    if (!team || team.loading) { $('#view').innerHTML = head + `<p class="empty">${esc(t('teamLoading'))}</p>`; return; }
+    if (team.err) { $('#view').innerHTML = head + `<p class="empty">${esc(t('netFail'))}</p>`; return; }
+    const cards = team.rows.map((row) => {
+      const d = normalize(row.data);
+      const tgt = d.settings.target;
+      const w = d.flow.week[tgt];
+      const store = d.progress[tgt] || {};
+      let done = 0, learn = 0;
+      Object.values(store).forEach((p) => { if (p.b >= MASTERED) done++; else learn++; });
+      const last = d.days.length ? d.days[d.days.length - 1] : '';
+      let weekHtml = `<p class="muted small">${esc(t('teamNoWeek'))}</p>`;
+      let unsureHtml = '';
+      if (w) {
+        const di = dayNum() - w.start;
+        const nDone = Object.keys(w.done || {}).length;
+        weekHtml = `<div class="team-week"><span>${esc(t('teamWeek', { d: Math.min(di + 1, 7), n: nDone, size: w.ids.length }))}</span>${weekDots(w)}</div>`;
+        const unsure = Object.entries(w.u || {}).filter(([id]) => byId[id]).sort((a, b) => b[1] - a[1]);
+        if (unsure.length) {
+          unsureHtml = `<p class="eyebrow">${esc(t('teamUnsure', { n: unsure.length }))}</p><ul class="team-unsure">${unsure.slice(0, 12).map(([id, n]) =>
+            `<li><span lang="${htmlLang(tgt)}">${esc(textIn(byId[id], tgt))}</span>${n > 1 ? ` <b>×${n}</b>` : ''}</li>`).join('')}</ul>`;
+        }
+      }
+      return `<section class="panel team-card">
+        <div class="team-top"><h3>${esc(row.name || '?')}</h3><span class="muted small">${esc(t('teamUpdated', { at: fmt(Date.parse(row.updated_at)) }))}</span></div>
+        <p class="muted small">${esc(langName(d.settings.native))} → ${esc(langName(tgt))}${last ? ' · ' + esc(t('teamLastDay', { d: last })) : ''}</p>
+        ${weekHtml}
+        <div class="stat-row three">
+          <div class="stat"><b>${streak(d.days)}</b><span>${esc(t('teamStreak'))}</span></div>
+          <div class="stat"><b class="c-done">${done}</b><span>${esc(t('mastered'))}</span></div>
+          <div class="stat"><b class="c-learn">${learn}</b><span>${esc(t('learning'))}</span></div>
+        </div>
+        ${unsureHtml}
+      </section>`;
+    }).join('');
+    $('#view').innerHTML = head + `<p class="count">${esc(t('teamAt', { at: fmt(team.at) }))}</p>` + (cards || `<p class="empty">${esc(t('teamEmpty'))}</p>`);
+  }
+  function onTeamClick(e) {
+    const b = e.target.closest('[data-act]');
+    if (b && b.dataset.act === 'trefresh') loadTeam();
+  }
+
   /* ---------- settings dialog ---------- */
   const dlg = $('#settings');
+
+  function accountHtml() {
+    if (!SY) return '';
+    const s = SY.session;
+    if (!s) {
+      return `<h3>${esc(t('account'))}</h3>
+        <p class="muted small">${esc(t('accountNote'))}</p>
+        <form id="login-form" class="login">
+          <label class="field"><span>${esc(t('loginId'))}</span><input id="acc-id" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+          <label class="field"><span>${esc(t('password'))}</span><input id="acc-pw" name="password" type="password" autocomplete="current-password" required></label>
+          <button class="btn primary" type="submit">${esc(t('login'))}</button>
+        </form>`;
+    }
+    const state = sync.err ? `<p class="warn">⚠ ${esc(t('syncFail'))}</p>`
+      : sync.ok ? `<p class="ok">✔ ${esc(t('syncOk', { at: new Date(sync.ok).toLocaleTimeString() }))}</p>`
+      : `<p class="muted small">${esc(t('syncing'))}</p>`;
+    return `<h3>${esc(t('account'))}</h3>
+      <p>${esc(t('loggedInAs', { id: s.name }))}${s.staff ? ` <span class="tag">${esc(t('staff'))}</span>` : ''}</p>
+      ${state}
+      <div class="row-btns">
+        ${s.staff ? `<button class="btn primary" data-act="team">${esc(t('teamTitle'))}</button>` : ''}
+        <button class="btn ghost" data-act="logout">${esc(t('logout'))}</button>
+      </div>`;
+  }
 
   function renderSettings() {
     const s = S.settings;
@@ -841,6 +1018,7 @@
       <button class="btn ghost" data-act="test">🔊 ${esc(t('testVoice'))}</button>
       ${voiceState(s.target)}
       <p class="muted small">${esc(t('readingNote'))}</p>
+      ${accountHtml()}
       <h3>${esc(t('about'))}</h3>
       <p class="muted small">${esc(t('installHint'))}</p>
       ${deferredInstall ? `<button class="btn primary" data-act="install">${esc(t('install'))}</button>` : ''}
@@ -852,6 +1030,7 @@
   function onSettingsChange(e) {
     const s = S.settings;
     const id = e.target.id;
+    if (!id.startsWith('set-')) return; // ログイン欄の入力では何もしない
     if (id === 'set-ui') s.ui = e.target.value;
     if (id === 'set-native') {
       s.native = e.target.value;
@@ -892,6 +1071,7 @@
     else if (ui.tab === 'flow') (flow ? renderFlowCard() : renderFlowSetup());
     else if (ui.tab === 'cards') (session ? renderCard() : renderCardsSetup());
     else if (ui.tab === 'quiz') (quiz ? (quiz.finished ? renderQuizResult() : renderQuestion()) : renderQuizSetup());
+    else if (ui.tab === 'team') renderTeam();
     else renderStats();
   }
 
@@ -900,6 +1080,7 @@
     else if (ui.tab === 'flow') onFlowClick(e);
     else if (ui.tab === 'cards') onCardsClick(e);
     else if (ui.tab === 'quiz') onQuizClick(e);
+    else if (ui.tab === 'team') onTeamClick(e);
     else onStatsClick(e);
   });
   $('#view').addEventListener('change', (e) => {
@@ -928,6 +1109,20 @@
     if (!b) return;
     if (b.dataset.act === 'test') (S.settings.target === 'ja' && byId['c-last'] ? speakItem(byId['c-last']) : speak(S.settings.target === 'ko' ? '안녕하세요, 한 명 남았어!' : 'こんにちは、ラスト1人！', S.settings.target));
     if (b.dataset.act === 'install' && deferredInstall) { deferredInstall.prompt(); deferredInstall = null; renderSettings(); }
+    if (b.dataset.act === 'logout') doLogout();
+    if (b.dataset.act === 'team') {
+      dlg.close();
+      stopFlow(); flow = null; session = null; quiz = null;
+      ui.tab = 'team'; applyChrome(); loadTeam(); window.scrollTo(0, 0);
+    }
+  });
+  dlg.addEventListener('submit', (e) => {
+    if (e.target.id !== 'login-form') return;
+    e.preventDefault();
+    const id = $('#acc-id').value.trim(), pw = $('#acc-pw').value;
+    if (!id || !pw) return;
+    e.target.querySelector('button[type="submit"]').disabled = true;
+    doLogin(id, pw).finally(() => renderSettings());
   });
   dlg.addEventListener('change', onSettingsChange);
   dlg.addEventListener('input', (e) => { if (e.target.id === 'set-rate') onSettingsChange(e); });
@@ -949,4 +1144,5 @@
 
   applyChrome();
   render();
+  if (SY && SY.session) reconcile(true);
 })();
