@@ -561,7 +561,13 @@
     const tgt = S.settings.target;
     let w = F().week[tgt];
     if (!w || dayNum() - w.start >= 7) { w = buildWeek(w); F().week[tgt] = w; save(); }
-    w.ids = w.ids.filter((id) => byId[id]);
+    const kept = w.ids.filter((id) => byId[id]);
+    if (kept.length < w.ids.length && !Object.keys(w.done).length) {
+      // データから消えた語があり、今週まだ1日も流していなければ、開始日はそのままでセットを作り直す
+      w = Object.assign(buildWeek(null), { start: w.start });
+      F().week[tgt] = w;
+      save();
+    } else w.ids = kept;
     return w;
   }
   function buildWeek(prev) {
